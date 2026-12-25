@@ -1,0 +1,316 @@
+import math, random, numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+W, H = 960, 540
+SEED = 20240607
+rng = random.Random(SEED)
+np_rng = np.random.default_rng(SEED)
+
+TUNNEL_X = 742
+TUNNEL_Y = 366
+ARCH_W = 158
+ARCH_H = 108
+
+def make_sky():
+    y = np.linspace(0, 1, H)[:, None]
+    top = np.array([6, 10, 32], dtype=np.float32)
+    mid = np.array([16, 26, 66], dtype=np.float32)
+    bot = np.array([46, 52, 96], dtype=np.float32)
+    col = np.where(y < 0.55,
+                   top + (mid - top) * (y / 0.55),
+                   mid + (bot - mid) * ((y - 0.55) / 0.45))
+    img = np.broadcast_to(col[:, None, :], (H, W, 3)).astype(np.float32).copy()
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    gy = yy / H
+    gx = xx / W
+    glow = np.exp(-((gy - 0.72) ** 2) / 0.02) * (0.55 + 0.45 * np.exp(-((gx - 0.78) ** 2) / 0.08))
+    img += glow[:, :, None] * np.array([54, 30, 12], dtype=np.float32)
+    cx, cy = W / 2, H / 2
+    r = np.sqrt(((xx - cx) / (W * 0.62)) ** 2 + ((yy - cy) / (H * 0.62)) ** 2)
+    vig = np.clip(1.0 - 0.55 * np.clip(r - 0.45, 0, 1) ** 1.6, 0, 1)
+    img *= vig[:, :, None]
+    return Image.fromarray(img.clip(0, 255).astype(np.uint8))
+
+SKY = make_sky()
+
+STARS = []
+for _ in range(260):
+    sx = rng.uniform(0, W)
+    sy = rng.uniform(0, H * 0.58)
+    sr = rng.choice([0.5, 0.5, 0.7, 1.0, 1.4])
+    sb = rng.uniform(0.45, 1.0)
+    phase = rng.uniform(0, math.tau)
+    spd = rng.uniform(1.2, 3.4)
+    STARS.append((sx, sy, sr, sb, phase, spd))
+
+def make_ridge(seed, base_y, amp, freq, rough):
+    r = random.Random(seed)
+    pts = []
+    n = 44
+    for i in range(n + 1):
+        x = W * i / n
+        s = 0.0
+        f = freq
+        a = amp
+        for _ in range(4):
+            s += a * math.sin(x / W * math.tau * f + r.uniform(0, math.tau))
+            f *= 2.07
+            a *= rough
+        pts.append((x, base_y + s))
+    return pts
+
+def ridge_poly(pts, bottom=H):
+    return pts + [(W, bottom), (0, bottom)]
+
+RIDGE_FAR = make_ridge(11, 300, 46, 1.15, 0.52)
+RIDGE_MID = make_ridge(23, 352, 40, 1.55, 0.50)
+RIDGE_NEAR = make_ridge(37, 404, 34, 1.9, 0.47)
+GROUND = make_ridge(41, 458, 9, 2.2, 0.4)
+
+def render_ridge_layer(img, pts, color, snow_color=None, snow_level=None):
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    d.polygon(ridge_poly(pts), fill=color + (255,))
+    if snow_color is not None:
+        mask = Image.new("L", (W, H), 0)
+        md = ImageDraw.Draw(mask)
+        md.polygon(ridge_poly(pts), fill=255)
+        yy, xx = np.mgrid[0:H, 0:W]
+        cap = (yy < snow_level)
+        off = (np.sin(xx * 0.09) * 6 + np.sin(xx * 0.031 + 1.3) * 11)
+        cap &= (yy < snow_level + off)
+        m = (np.asarray(mask, dtype=np.float32) / 255.0) * cap.astype(np.float32)
+        m_img = Image.fromarray((m * 255).astype(np.uint8))
+        sn = Image.new("RGBA", (W, H), snow_color + (255,))
+        lay = Image.composite(sn, lay, m_img)
+    img.alpha_composite(lay)
+    return img
+
+def build_bg():
+    img = SKY.convert("RGBA")
+    d = ImageDraw.Draw(img)
+    for sx, sy, sr, sb, ph, sp in STARS:
+        c = int(120 + 135 * sb)
+        d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=(c, c, min(255, c + 28), 255))
+    moon = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    md = ImageDraw.Draw(moon)
+    mx, my = 168, 108
+    md.ellipse([mx - 118, my - 118, mx + 118, my + 118], fill=(120, 145, 200, 26))
+    moon = moon.filter(ImageFilter.GaussianBlur(36))
+    md2 = ImageDraw.Draw(moon)
+    md2.ellipse([mx - 56, my - 56, mx + 56, my + 56], fill=(196, 210, 236, 62))
+    moon = moon.filter(ImageFilter.GaussianBlur(9))
+    md3 = ImageDraw.Draw(moon)
+    md3.ellipse([mx - 34, my - 34, mx + 34, my + 34], fill=(244, 238, 214, 255))
+    md3.ellipse([mx - 26, my - 40, mx + 20, my + 6], fill=(255, 250, 228, 255))
+    md3.ellipse([mx - 14, my + 2, mx - 2, my + 14], fill=(220, 214, 194, 255))
+    md3.ellipse([mx + 8, my - 20, mx + 18, my - 10], fill=(222, 216, 198, 255))
+    md3.ellipse([mx - 4, my - 22, mx + 6, my - 12], fill=(226, 220, 202, 255))
+    img = Image.alpha_composite(img, moon)
+    img = render_ridge_layer(img, RIDGE_FAR, (34, 44, 86), (150, 164, 208), 262)
+    img = render_ridge_layer(img, RIDGE_MID, (24, 32, 66), (118, 132, 180), 326)
+    img = render_ridge_layer(img, RIDGE_NEAR, (14, 20, 44), (80, 94, 140), 392)
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(lay)
+    gd.polygon(ridge_poly(GROUND), fill=(6, 9, 20, 255))
+    img.alpha_composite(lay)
+    return img
+
+BG = build_bg()
+
+SNOW = []
+for _ in range(150):
+    SNOW.append((rng.uniform(0, W), rng.uniform(0, H),
+                 rng.uniform(0.6, 2.0), rng.uniform(0.4, 1.0),
+                 rng.uniform(14, 46), rng.uniform(-24, -6)))
+
+CAR_W = 150
+CAR_H = 42
+CAR_GAP = 10
+LOCO_W = 118
+TRAIN_LEN = LOCO_W + 8 + 4 * CAR_W + 3 * CAR_GAP
+RAIL_Y = 470
+
+def draw_train(d, t, nose_x):
+    bob = math.sin(t * 11.0) * 0.9
+    ty = RAIL_Y + bob
+    warm_cols = [(255, 206, 120), (255, 188, 92), (250, 214, 140), (255, 198, 104)]
+    for i in range(4):
+        cx2 = nose_x - LOCO_W - 8 - i * (CAR_W + CAR_GAP)
+        cx1 = cx2 - CAR_W
+        top = ty - CAR_H
+        for wfx in (cx1 + 22, cx2 - 22):
+            d.ellipse([wfx - 7, ty - 8, wfx + 7, ty + 6], fill=(16, 18, 30))
+            d.ellipse([wfx - 3, ty - 4, wfx + 3, ty + 2], fill=(90, 96, 120))
+        d.rectangle([cx1, top, cx2, ty - 4], fill=(28, 36, 62))
+        d.rectangle([cx1 + 3, top + 3, cx2 - 3, ty - 9], fill=(40, 52, 86))
+        d.rectangle([cx1 + 2, top - 3, cx2 - 2, top + 3], fill=(52, 64, 104))
+        cols = warm_cols[i % len(warm_cols)]
+        nwin = 5
+        for w in range(nwin):
+            wx = cx1 + 12 + w * ((CAR_W - 24) / nwin)
+            ww = (CAR_W - 24) / nwin - 7
+            d.rectangle([wx, top + 8, wx + ww, top + 26], fill=cols)
+            d.rectangle([wx, top + 8, wx + ww, top + 11], fill=(255, 244, 206))
+        if i in (1, 2):
+            for w in range(nwin):
+                if (w + i) % 2 == 0:
+                    wx = cx1 + 12 + w * ((CAR_W - 24) / nwin) + 5
+                    d.ellipse([wx + 3, top + 15, wx + 11, top + 25], fill=(60, 44, 30))
+    lx2 = nose_x
+    lx1 = nose_x - LOCO_W
+    top = ty - 48
+    d.ellipse([lx2 - 40, ty - 10, lx2 - 20, ty + 8], fill=(16, 18, 30))
+    d.ellipse([lx2 - 76, ty - 10, lx2 - 56, ty + 8], fill=(16, 18, 30))
+    d.polygon([(lx1, top + 8), (lx2 - 34, top + 8), (lx2, ty - 18),
+               (lx2, ty - 4), (lx1, ty - 4)], fill=(34, 44, 74))
+    d.polygon([(lx1 + 4, top + 11), (lx2 - 34, top + 11), (lx2 - 4, ty - 20),
+               (lx2 - 4, ty - 8), (lx1 + 4, ty - 8)], fill=(48, 60, 98))
+    d.ellipse([lx2 - 12, ty - 30, lx2 - 2, ty - 20], fill=(255, 244, 200))
+    d.rectangle([lx1 + 18, top - 8, lx1 + 30, top + 8], fill=(30, 38, 62))
+    d.rectangle([lx1 + 34, top + 14, lx1 + 58, top + 32], fill=(255, 214, 128))
+    d.rectangle([lx1 + 6, ty - 12, lx2 - 6, ty - 6], fill=(255, 196, 92))
+
+START_NOSE_X = -45.0
+END_NOSE_X = TUNNEL_X + TRAIN_LEN + 20.0
+SPEED = (END_NOSE_X - START_NOSE_X) / 7.2
+
+def train_nose_x(t):
+    return START_NOSE_X + SPEED * t
+
+TUNNEL_MASK = Image.new("L", (W, H), 0)
+_md = ImageDraw.Draw(TUNNEL_MASK)
+_md.pieslice([TUNNEL_X, TUNNEL_Y - ARCH_H, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H],
+             180, 360, fill=255)
+_md.rectangle([TUNNEL_X, TUNNEL_Y, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H], fill=255)
+
+def draw_rails_and_bridge(d):
+    d.polygon([(0, 470), (W, 470), (W, H), (0, H)], fill=(34, 40, 66))
+    d.polygon([(0, 486), (W, 486), (W, H), (0, H)], fill=(22, 26, 46))
+    d.polygon([(0, 452), (W, 452), (W, 470), (0, 470)], fill=(44, 32, 24))
+    d.polygon([(0, 452), (W, 452), (W, 456), (0, 456)], fill=(64, 50, 36))
+    for px in range(40, W, 110):
+        d.polygon([(px, 470), (px + 26, 470), (px + 34, H), (px - 8, H)], fill=(30, 22, 18))
+        d.polygon([(px, 470), (px + 26, 470), (px + 22, 480), (px + 4, 480)], fill=(52, 40, 30))
+    d.rectangle([0, 462, W, 466], fill=(96, 100, 118))
+    d.rectangle([0, 468, W, 471], fill=(70, 74, 92))
+    for rx in range(0, W, 22):
+        d.rectangle([rx, 462, rx + 3, 471], fill=(52, 46, 40))
+
+def draw_tunnel_structure(d):
+    d.polygon([(TUNNEL_X - 40, H + 10), (TUNNEL_X - 30, TUNNEL_Y - 40),
+               (TUNNEL_X + 20, TUNNEL_Y - 58), (TUNNEL_X + ARCH_W - 10, TUNNEL_Y - 52),
+               (W + 20, TUNNEL_Y - 30), (W + 20, H + 10)], fill=(9, 13, 30))
+    d.pieslice([TUNNEL_X, TUNNEL_Y - ARCH_H, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H],
+               180, 360, fill=(3, 4, 10))
+    d.rectangle([TUNNEL_X, TUNNEL_Y, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H], fill=(3, 4, 10))
+    d.arc([TUNNEL_X - 7, TUNNEL_Y - ARCH_H - 7, TUNNEL_X + ARCH_W + 7, TUNNEL_Y + ARCH_H + 7],
+          180, 360, fill=(86, 94, 130), width=8)
+    d.line([TUNNEL_X - 7, TUNNEL_Y, TUNNEL_X - 7, TUNNEL_Y + ARCH_H + 8], fill=(76, 84, 116), width=8)
+    d.line([TUNNEL_X + ARCH_W + 7, TUNNEL_Y, TUNNEL_X + ARCH_W + 7, TUNNEL_Y + ARCH_H + 8],
+           fill=(76, 84, 116), width=8)
+    d.arc([TUNNEL_X + 2, TUNNEL_Y - ARCH_H + 2, TUNNEL_X + ARCH_W - 2, TUNNEL_Y + ARCH_H - 2],
+          180, 360, fill=(22, 26, 48), width=3)
+
+def build_background_with_tunnel():
+    img = BG.copy()
+    d = ImageDraw.Draw(img)
+    draw_rails_and_bridge(d)
+    sn = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sn)
+    sd.polygon([(TUNNEL_X + 14, TUNNEL_Y - 56), (TUNNEL_X + 44, TUNNEL_Y - 64),
+                (TUNNEL_X + 96, TUNNEL_Y - 55), (TUNNEL_X + 150, TUNNEL_Y - 46),
+                (TUNNEL_X + ARCH_W - 8, TUNNEL_Y - 40), (TUNNEL_X + 56, TUNNEL_Y - 44),
+                (TUNNEL_X + 26, TUNNEL_Y - 48)], fill=(60, 70, 112, 255))
+    img = Image.alpha_composite(img, sn)
+    d2 = ImageDraw.Draw(img)
+    draw_tunnel_structure(d2)
+    return img
+
+BG_FULL = build_background_with_tunnel()
+
+OCC_MASK = Image.new("L", (W, H), 0)
+_od = ImageDraw.Draw(OCC_MASK)
+_od.pieslice([TUNNEL_X, TUNNEL_Y - ARCH_H, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H],
+             180, 360, fill=255)
+_od.rectangle([TUNNEL_X, TUNNEL_Y, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H], fill=255)
+_od.rectangle([TUNNEL_X + ARCH_W - 1, 0, W, H], fill=255)
+
+def draw_pines(d):
+    trees = [(60, 520, 90), (130, 530, 74), (210, 525, 96), (300, 535, 64),
+             (380, 530, 80), (470, 540, 70), (560, 528, 88), (640, 538, 62),
+             (830, 534, 78), (900, 526, 92)]
+    for tx, base, h in trees:
+        d.rectangle([tx - 3, base - 14, tx + 3, base], fill=(6, 8, 16))
+        for lvl in range(4):
+            yb = base - 16 - lvl * (h / 5)
+            w = (h * 0.42) * (1 - lvl * 0.18)
+            d.polygon([(tx, yb - h * 0.42), (tx - w, yb), (tx + w, yb)], fill=(7, 10, 20))
+            d.polygon([(tx, yb - h * 0.42), (tx + w * 0.86, yb - 4), (tx + w * 0.15, yb - 4)],
+                      fill=(24, 30, 52))
+
+def frame(t):
+    img = BG_FULL.copy()
+    d = ImageDraw.Draw(img)
+
+    for sx, sy, sr, sb, vy, vx in SNOW:
+        x = (sx + vx * t) % W
+        y = (sy + vy * t) % H
+        d.ellipse([x - sr, y - sr, x + sr, y + sr], fill=(190, 200, 225, 170))
+
+    nose_x = train_nose_x(t)
+    tail_x = nose_x - TRAIN_LEN
+    if tail_x < TUNNEL_X + 18 and t < 7.3:
+        draw_train(d, t, nose_x)
+
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse([nose_x - 470, RAIL_Y - 88, nose_x + 110, RAIL_Y + 96], fill=(255, 176, 78, 84))
+        gd.ellipse([nose_x - 260, RAIL_Y - 56, nose_x + 40, RAIL_Y + 60], fill=(255, 206, 120, 78))
+        glow = glow.filter(ImageFilter.GaussianBlur(38))
+        img = Image.alpha_composite(img, glow)
+
+        inner_glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        igd = ImageDraw.Draw(inner_glow)
+        igd.ellipse([TUNNEL_X + 4, TUNNEL_Y - 24, TUNNEL_X + ARCH_W - 4, TUNNEL_Y + 28],
+                    fill=(180, 120, 60, 70))
+        inner_glow = inner_glow.filter(ImageFilter.GaussianBlur(14))
+        inner_glow = Image.composite(inner_glow, Image.new("RGBA", (W, H), (0, 0, 0, 0)), TUNNEL_MASK)
+        img = Image.alpha_composite(img, inner_glow)
+
+        # soften/dim windows inside tunnel with subtle dark overlay clipped to inner mask
+        dim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dd = ImageDraw.Draw(dim)
+        dd.rectangle([TUNNEL_X, TUNNEL_Y - ARCH_H, TUNNEL_X + ARCH_W, TUNNEL_Y + ARCH_H],
+                     fill=(2, 3, 8, 170))
+        dim = Image.composite(dim, Image.new("RGBA", (W, H), (0, 0, 0, 0)), TUNNEL_MASK)
+        img = Image.alpha_composite(img, dim)
+
+        img = Image.composite(BG_FULL, img, OCC_MASK)
+
+        d2 = ImageDraw.Draw(img)
+        d2.arc([TUNNEL_X - 8, TUNNEL_Y - ARCH_H - 8, TUNNEL_X + ARCH_W + 8, TUNNEL_Y + ARCH_H + 8],
+               180, 360, fill=(96, 104, 142), width=9)
+        d2.line([TUNNEL_X - 8, TUNNEL_Y, TUNNEL_X - 8, TUNNEL_Y + ARCH_H + 8], fill=(80, 88, 122), width=9)
+        d2.line([TUNNEL_X + ARCH_W + 8, TUNNEL_Y, TUNNEL_X + ARCH_W + 8, TUNNEL_Y + ARCH_H + 8],
+                fill=(80, 88, 122), width=9)
+        d2.rectangle([TUNNEL_X - 14, TUNNEL_Y + ARCH_H - 2, TUNNEL_X + ARCH_W + 14, TUNNEL_Y + ARCH_H + 12],
+                     fill=(70, 78, 110))
+        d2.rectangle([TUNNEL_X - 14, TUNNEL_Y + ARCH_H - 2, TUNNEL_X + ARCH_W + 14, TUNNEL_Y + ARCH_H + 1],
+                     fill=(122, 130, 164))
+
+    d3 = ImageDraw.Draw(img)
+    draw_pines(d3)
+    return img.convert("RGB")
+
+if __name__ == "__main__":
+    import sys
+    times = [0.0, 0.3, 0.8, 1.0, 2.0, 3.5, 5.0, 6.3, 7.0]
+    if sys.argv[1:]:
+        times = [float(a) for a in sys.argv[1:]]
+    sheet = Image.new("RGB", (3 * 320, 3 * 180), (0, 0, 0))
+    for idx, tt in enumerate(times[:9]):
+        im = frame(tt).resize((320, 180), Image.LANCZOS)
+        sheet.paste(im, ((idx % 3) * 320, (idx // 3) * 180))
+    sheet.save("preview.png")
+    print("preview ok")

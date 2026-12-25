@@ -1,0 +1,431 @@
+import math, random
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+W, H = 960, 540
+FPS = 24
+DUR = 8.0
+SEED = 20240517
+rng = random.Random(SEED)
+
+# ---------- precomputed noise / assets ----------
+def _make_grain():
+    nrng = np.random.default_rng(SEED + 1)
+    g = nrng.normal(0.0, 1.0, (H // 2, W // 2)).astype(np.float32)
+    g = np.asarray(Image.fromarray(((g * 26) + 128).clip(0, 255).astype(np.uint8)).resize((W, H), Image.BILINEAR), dtype=np.float32)
+    return (g - 128.0) / 128.0
+
+GRAIN = _make_grain()
+
+# star field
+STARS = []
+for _ in range(260):
+    sx = rng.uniform(0, W)
+    sy = rng.uniform(0, H * 0.62)
+    sr = rng.uniform(0.4, 1.5)
+    sb = rng.uniform(0.35, 1.0)
+    sp = rng.uniform(0, 6.28)
+    STARS.append((sx, sy, sr, sb, sp))
+
+# snow-flake streak pool
+FLAKES = []
+for _ in range(220):
+    FLAKES.append((rng.uniform(0, 1), rng.uniform(0, 1), rng.uniform(0.05, 0.22), rng.uniform(0.15, 1.0), rng.uniform(0, 6.28)))
+
+# ridge silhouettes: layered jagged polylines
+def make_ridge(seed, base_y, amp, n, rough=0.55):
+    r = random.Random(seed)
+    pts = []
+    step = W / (n - 1)
+    for i in range(n):
+        x = i * step
+        h = 0
+        f, a, ph = 1.0, amp, r.uniform(0, 6.28)
+        for _ in range(4):
+            h += a * math.sin(x / W * math.pi * 2 * f + ph)
+            a *= rough
+            f *= 2.1
+        pts.append((x, base_y - h))
+    return pts
+
+RIDGES = []
+ridge_specs = [
+    (11, 300, 78, 46, 0.55, 0.62),
+    (23, 332, 60, 40, 0.58, 0.72),
+    (37, 366, 44, 34, 0.6, 0.8),
+    (53, 402, 30, 30, 0.62, 0.86),
+]
+for sd, by, amp, n, rgh, _ in ridge_specs:
+    RIDGES.append((make_ridge(sd, by, amp, n, rgh), by))
+
+# pine rows (simple triangle spikes)
+def make_pines(seed, base_y, step, lo, hi):
+    r = random.Random(seed)
+    out = []
+    x = -20.0
+    while x < W + 40:
+        h = r.uniform(lo, hi)
+        w = h * r.uniform(0.42, 0.6)
+        out.append((x, base_y - h, base_y, w))
+        x += step * r.uniform(0.5, 1.5)
+    return out
+
+PINES_FAR = make_pines(101, 432, 12, 16, 34)
+PINES_MID = make_pines(202, 470, 16, 26, 56)
+PINES_NEAR = make_pines(303, 512, 24, 40, 80)
+
+# ---------- color helpers ----------
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+def mix(c1, c2, k):
+    return tuple(int(round(lerp(c1[i], c2[i], k))) for i in range(3))
+
+# sky gradient stops (top -> horizon)
+SKY_TOP = (8, 10, 26)
+SKY_MID = (16, 20, 48)
+SKY_HOR = (46, 44, 82)
+
+def sky_color(fy):
+    if fy < 0.55:
+        return mix(SKY_TOP, SKY_MID, fy / 0.55)
+    return mix(SKY_MID, SKY_HOR, min(1.0, (fy - 0.55) / 0.45))
+
+# ---------- train geometry ----------
+def train_xy(t):
+    # moves left -> right, enters tunnel near end
+    p = t / DUR
+    x = -260 + p * 1180          # front loco nose
+    return x
+
+TUNNEL_X = 830
+TUNNEL_Y = 392
+
+def draw_train(d, x, y, lamp_flicker):
+    """Side view train. x = nose position, y = rail line."""
+    b = 22
+    # locomotive
+    loc_w = 96
+    loc_h = 44
+    body_top = y - loc_h
+    # shadow / undercarriage
+    d.rectangle([x - loc_w, y - 10, x, y], fill=(10, 10, 14))
+    # main body
+    d.rounded_rectangle([x - loc_w, body_top, x - 26, y - 8], radius=6, fill=(24, 28, 44))
+    # top highlight
+    d.line([x - loc_w + 8, body_top + 2, x - 32, body_top + 2], fill=(58, 64, 96), width=2)
+    # nose slope
+    d.polygon([(x - 26, body_top), (x - 2, body_top + 16), (x - 2, y - 8), (x - 26, y - 8)], fill=(30, 34, 54))
+    d.polygon([(x - 26, body_top), (x - 2, body_top + 16), (x - 6, body_top + 18), (x - 26, body_top + 4)], fill=(66, 72, 108))
+    # headlight
+    d.ellipse([x - 12, body_top + 20, x - 2, body_top + 30], fill=(255, 232, 170))
+    # cab window glow
+    d.rectangle([x - 78, body_top + 8, x - 62, body_top + 22], fill=(255, 206, 120))
+    d.rectangle([x - 60, body_top + 8, x - 44, body_top + 22], fill=(255, 214, 136))
+    # carriages
+    n_cars = 4
+    car_w = 88
+    gap = 8
+    cx = x - loc_w - gap
+    for i in range(n_cars):
+        left = cx - car_w
+        # body
+        d.rounded_rectangle([left, body_top + 4, cx, y - 8], radius=5, fill=(20, 24, 38))
+        d.line([left + 6, body_top + 6, cx - 6, body_top + 6], fill=(52, 58, 88), width=2)
+        # windows
+        nw = 5
+        ww = (car_w - 16) / nw
+        for k in range(nw):
+            wx0 = left + 8 + k * ww
+            wx1 = wx0 + ww - 6
+            warm = (255, 200, 112) if (k + i) % 3 else (255, 226, 160)
+            d.rectangle([wx0, body_top + 12, wx1, body_top + 28], fill=warm)
+        # undercarriage
+        d.rectangle([left + 6, y - 12, cx - 6, y - 6], fill=(12, 12, 18))
+        cx = left - gap
+    return cx  # tail x
+
+def wheel(d, cx, cy, r, rot):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(16, 16, 22), outline=(54, 54, 70), width=2)
+    for k in range(3):
+        a = rot + k * math.pi / 3
+        d.line([cx - math.cos(a) * r * 0.75, cy - math.sin(a) * r * 0.75,
+                cx + math.cos(a) * r * 0.75, cy + math.sin(a) * r * 0.75],
+               fill=(74, 74, 92), width=2)
+    d.ellipse([cx - r * 0.3, cy - r * 0.3, cx + r * 0.3, cy + r * 0.3], fill=(96, 96, 116))
+
+# ---------- main frame ----------
+def frame(t):
+    t = max(0.0, min(DUR - 1e-4, float(t)))
+    p = t / DUR
+    t1 = t
+
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+
+    # --- sky (banded gradient via horizontal strips) ---
+    horizon = 452
+    strips = 24
+    for i in range(strips):
+        fy = i / (strips - 1)
+        col = sky_color(fy * 0.95)
+        y0 = int(fy * horizon) if i == 0 else int((i) / strips * horizon)
+        y1 = int((i + 1) / strips * horizon) + 1
+        d.rectangle([0, y0, W, y1], fill=col)
+
+    # --- stars (twinkle) ---
+    for sx, sy, sr, sb, sp in STARS:
+        tw = 0.72 + 0.28 * math.sin(t1 * 2.4 + sp)
+        v = int(200 * sb * tw)
+        if v < 26:
+            continue
+        yy = sy + t1 * 1.6   # slow drift
+        if yy > horizon - 20:
+            continue
+        d.ellipse([sx - sr, yy - sr, sx + sr, yy + sr], fill=(v, v, min(255, v + 14)))
+
+    # --- moon ---
+    mx, my, mr = 168, 118, 34
+    d.ellipse([mx - mr * 3.4, my - mr * 3.4, mx + mr * 3.4, my + mr * 3.4], fill=(22, 24, 46))
+    d.ellipse([mx - mr * 2.0, my - mr * 2.0, mx + mr * 2.0, my + mr * 2.0], fill=(30, 32, 58))
+    d.ellipse([mx - mr, my - mr, mx + mr, my + mr], fill=(226, 224, 214))
+    d.ellipse([mx - mr + 6, my - mr + 4, mx + mr - 8, my + mr - 10], fill=(236, 234, 224))
+    # craters
+    for ox, oy, cr in ((-10, -8, 6), (6, 4, 5), (-2, 12, 4), (12, -12, 3)):
+        d.ellipse([mx + ox - cr, my + oy - cr, mx + ox + cr, my + oy + cr], fill=(206, 204, 194))
+
+    # --- far ridge (with snow caps) ---
+    def draw_ridge(pts, base_y, fill, snow, snow_line, shade):
+        poly = [(0, H)] + pts + [(W, H)]
+        d.polygon(poly, fill=fill)
+        # snow caps on peaks above snow_line
+        for i in range(1, len(pts) - 1):
+            x0, y0 = pts[i - 1]
+            x1, y1 = pts[i]
+            x2, y2 = pts[i + 1]
+            if y1 < snow_line and y1 < y0 and y1 <= y2:
+                w = 22
+                left_p = (x1 - w, y1 + 26)
+                right_p = (x1 + w, y1 + 26)
+                d.polygon([(x1, y1), left_p, (x1 - w * 0.35, y1 + 16), (x1 + w * 0.35, y1 + 16), right_p], fill=snow)
+        # rim light
+        d.line(pts, fill=shade, width=1)
+
+    r1, by1 = RIDGES[0]
+    draw_ridge(r1, by1, (30, 36, 68), (150, 160, 196), 300, (70, 80, 120))
+    r2, by2 = RIDGES[1]
+    draw_ridge(r2, by2, (22, 27, 54), (176, 186, 216), 336, (58, 66, 104))
+    r3, by3 = RIDGES[2]
+    draw_ridge(r3, by3, (15, 19, 40), (200, 208, 232), 372, (48, 56, 88))
+    r4, by4 = RIDGES[3]
+    draw_ridge(r4, by4, (9, 12, 28), (222, 228, 244), 410, (40, 46, 74))
+
+    # --- valley mist ---
+    for i in range(6):
+        fy = i / 5
+        y = 372 + fy * 62
+        al = 30 - i * 4
+        d.rectangle([0, y, W, y + 14], fill=(70, 78, 118)) if False else None
+    mist = Image.new("RGB", (W, H), (0, 0, 0))
+    md = ImageDraw.Draw(mist)
+    for i in range(7):
+        y = 380 + i * 9
+        v = int(18 + i * 3)
+        md.rectangle([0, y, W, y + 5], fill=(v, v + 4, v + 14))
+    mist = mist.filter(ImageFilter.GaussianBlur(6))
+    img = Image.blend(img, mist, 0.0) if False else img
+    # additive-ish mist via numpy
+    a = np.asarray(img, dtype=np.float32)
+    m = np.asarray(mist, dtype=np.float32)
+    a = a + m * 0.55
+    img = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+
+    # --- far pines ---
+    for px, py, byy, pw in PINES_FAR:
+        drift = -px * 0.0
+        d.polygon([(px, py), (px - pw, byy), (px + pw, byy)], fill=(12, 16, 34))
+
+    # --- tunnel mouth on far-right ridge (drawn behind train later) ---
+    # draw tunnel arch structure
+    tx = TUNNEL_X
+    ty = TUNNEL_Y
+    arch_w = 88
+    arch_h = 74
+    tunnel_base = (14, 16, 30)
+
+    # --- mid pines ---
+    for px, py, byy, pw in PINES_MID:
+        d.polygon([(px, py), (px - pw, byy + 10), (px + pw, byy + 10)], fill=(8, 11, 24))
+
+    # --- snow field ---
+    d.rectangle([0, 470, W, H], fill=(26, 32, 56))
+    d.rectangle([0, 486, W, H], fill=(34, 40, 68))
+    # snow highlight bands
+    for i in range(4):
+        y = 474 + i * 14
+        col = (58, 66, 100) if i % 2 == 0 else (44, 52, 84)
+        d.line([0, y, W, y + 6], fill=col, width=2)
+
+    # --- inner tunnel opening (dark) ---
+    d.rectangle([tx, ty, tx + arch_w, ty + arch_h + 6], fill=(6, 7, 14))
+    d.pieslice([tx, ty - 40, tx + arch_w, ty + 40], 180, 360, fill=(6, 7, 14))
+    # tunnel rim (stone)
+    d.arc([tx - 6, ty - 46, tx + arch_w + 6, ty + 46], 180, 360, fill=(76, 84, 116), width=5)
+    d.line([tx - 6, ty + 2, tx - 6, ty + arch_h + 6], fill=(66, 74, 104), width=5)
+    d.line([tx + arch_w + 6, ty + 2, tx + arch_w + 6, ty + arch_h + 6], fill=(66, 74, 104), width=5)
+    # tunnel interior drip light
+    d.line([tx + 8, ty + 4, tx + arch_w - 8, ty + 4], fill=(40, 44, 66), width=2)
+
+    # --- rails ---
+    rail_y = 492
+    d.line([0, rail_y, W, rail_y], fill=(96, 100, 126), width=3)
+    d.line([0, rail_y + 7, W, rail_y + 7], fill=(70, 74, 96), width=2)
+
+    # --- near pines (silhouette frame) ---
+    for px, py, byy, pw in PINES_NEAR:
+        d.polygon([(px, py), (px - pw, byy), (px + pw, byy)], fill=(4, 6, 14))
+        d.polygon([(px, py + 14), (px - pw * 0.8, byy), (px + pw * 0.8, byy)], fill=(4, 6, 14))
+
+    # --- train ---
+    nx = train_xy(t)
+    # the train's whole body right edge clips at tunnel entrance as it "enters"
+    train_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    td = ImageDraw.Draw(train_layer)
+
+    # lamp flicker
+    flick = 0.85 + 0.15 * math.sin(t1 * 9.0) * math.cos(t1 * 3.7 + 1.2)
+    draw_train(td, nx, rail_y - 4, flick)
+
+    # wheels
+    wheel_layer = ImageDraw.Draw(train_layer)
+    wx = nx - 60
+    rot = t1 * 9.0
+    while wx > nx - 96 - 4 * (88 + 8) + 20:
+        wheel_layer.ellipse([wx - 15, rail_y - 12, wx + 15, rail_y + 8], fill=(10, 10, 16))
+        wx -= 96
+    for i in range(4):
+        cxx = nx - 96 - 8 - 88 * i - 44
+        for o in (-24, 24):
+            wheel_layer.ellipse([cxx + o - 11, rail_y - 14, cxx + o + 11, rail_y + 6], fill=(10, 10, 16))
+            wheel_layer.ellipse([cxx + o - 5, rail_y - 10, cxx + o + 5, rail_y + 0], fill=(90, 90, 110))
+    # wheels (near axle)
+    for i in range(5):
+        cxx = nx - 30 - i * 96
+        wheel_layer.ellipse([cxx - 12, rail_y - 12, cxx + 12, rail_y + 8], fill=(14, 14, 20))
+        wheel_layer.ellipse([cxx - 5, rail_y - 7, cxx + 5, rail_y + 1], fill=(104, 104, 126))
+
+    # mask train layer so it disappears (occludes) inside the tunnel mouth
+    ta = np.asarray(train_layer, dtype=np.float32)
+    # tunnel mask: inside arch -> hide train (so it appears to go behind rock)
+    ys, xs = np.mgrid[0:H, 0:W]
+    inside_tunnel = (xs > tx) & (xs < tx + arch_w) & (ys > ty) & (ys < ty + arch_h + 10)
+    # also arch curve
+    arc_cx = tx + arch_w / 2.0
+    arc_cy = ty + 2
+    arc_rx = arch_w / 2.0
+    arc_ry = arch_h / 2.0
+    inside_arc = (ys < ty + 4) & (((xs - arc_cx) / max(arc_rx, 1)) ** 2 + ((ys - (ty - 34)) / 46.0) ** 2 < 1.0)
+    hide = (inside_tunnel | inside_arc)
+    ta[..., 3] = np.where(hide, 0, ta[..., 3])
+    train_layer = Image.fromarray(ta.clip(0, 255).astype(np.uint8), "RGBA")
+
+    img = Image.alpha_composite(img.convert("RGBA"), train_layer).convert("RGB")
+    d = ImageDraw.Draw(img)
+
+    # re-draw tunnel rim front edge over train for depth
+    d.arc([tx - 6, ty - 46, tx + arch_w + 6, ty + 46], 180, 360, fill=(86, 94, 128), width=6)
+    d.line([tx - 6, ty + 2, tx - 6, ty + arch_h + 8], fill=(76, 84, 116), width=6)
+    d.line([tx + arch_w + 6, ty + 2, tx + arch_w + 6, ty + arch_h + 8], fill=(76, 84, 116), width=6)
+
+    # --- headlight beam cone ---
+    beam = Image.new("RGB", (W, H), (0, 0, 0))
+    bd = ImageDraw.Draw(beam)
+    lx = nx - 2
+    ly = rail_y - 44 + 24
+    beam_len = 250
+    bd.polygon([(lx, ly - 5), (lx, ly + 5), (lx + beam_len, ly + 80), (lx + beam_len, ly + 130)], fill=(120, 104, 56))
+    beam = beam.filter(ImageFilter.GaussianBlur(18))
+    ba = np.asarray(beam, dtype=np.float32)
+    # only add beam left of tunnel mouth
+    ba[inside_tunnel] = 0
+    a = np.asarray(img, dtype=np.float32)
+    a = a + ba * (0.9 * flick)
+    img = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+
+    # headlight core glow
+    d.ellipse([lx - 9, ly - 9, lx + 9, ly + 9], fill=(255, 240, 190))
+    d.ellipse([lx - 16, ly - 16, lx + 16, ly + 16], fill=None)
+
+    # --- warm window glow bloom (big soft blobs) ---
+    glow = Image.new("RGB", (W, H), (0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gx = nx - 70
+    for i in range(5):
+        if gx < -50 or gx > W + 60:
+            gx -= 96
+            continue
+        gd.ellipse([gx - 46, rail_y - 78, gx + 46, rail_y - 8], fill=(128, 86, 26))
+        gx -= 96
+    glow = glow.filter(ImageFilter.GaussianBlur(22))
+    ga = np.asarray(glow, dtype=np.float32)
+    ga[inside_tunnel] *= 0.15
+    a = np.asarray(img, dtype=np.float32)
+    a = a + ga * 0.85
+    img = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+
+    # --- falling snow streaks ---
+    for fx, fy, sp, br, ph in FLAKES:
+        yy = ((fy + t1 * sp * 0.9) % 1.0)
+        x = (fx * W) - t1 * 26 * sp - 40 * sp
+        x %= (W + 60)
+        x -= 30
+        y = yy * (H + 40) - 20
+        ln = 3 + 7 * sp
+        dx = -14 * sp
+        v = int(180 * br)
+        if v < 30:
+            continue
+        d.line([x, y, x + dx, y + ln], fill=(v, v, min(255, v + 18)), width=1)
+
+    # --- near foreground snow mounds (bottom silhouette) ---
+    d.ellipse([-140, 500, 300, 620], fill=(8, 10, 22))
+    d.ellipse([620, 496, 1120, 620], fill=(8, 10, 22))
+    d.ellipse([300, 520, 720, 640], fill=(6, 8, 18))
+
+    # --- vignette ---
+    ys, xs = np.mgrid[0:H, 0:W]
+    cx, cy = W / 2.0, H / 2.0
+    dist = np.sqrt(((xs - cx) / (W * 0.62)) ** 2 + ((ys - cy) / (H * 0.72)) ** 2)
+    vig = np.clip(1.0 - 0.62 * dist ** 1.7, 0.28, 1.0)
+    a = np.asarray(img, dtype=np.float32) * vig[..., None]
+    # subtle blue-grey grade
+    a[..., 0] *= 1.0
+    a[..., 1] *= 1.0
+    a[..., 2] *= 1.06
+
+    # --- film grain ---
+    g = GRAIN * 12.0
+    a = a + g[..., None]
+
+    img = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+    # fade in from black
+    if t < 0.9:
+        k = t / 0.9
+        img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, k)
+    # fade out at the very end
+    if t > DUR - 0.55:
+        k = (DUR - t) / 0.55
+        img = Image.blend(Image.new("RGB", (W, H), (2, 3, 8)), img, max(0.0, k))
+    return img
+
+if __name__ == "__main__":
+    frames = [0, 24, 48, 72, 96, 120, 144, 168, 191]
+    imgs = [frame(i / FPS) for i in frames]
+    thumb = Image.new("RGB", (3 * 320, 3 * 180), (0, 0, 0))
+    for i, im in enumerate(imgs):
+        thumb.paste(im.resize((320, 180), Image.LANCZOS), ((i % 3) * 320, (i // 3) * 180))
+    print("OK", [f.size for f in imgs])

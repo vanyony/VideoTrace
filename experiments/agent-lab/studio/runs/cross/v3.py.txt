@@ -1,0 +1,57 @@
+当前是v2预览，先按审片意见做局部PATCH：末段不再整体压黑，保留约50%背景亮度，列车真正滑入拱门后再淡黑。
+<<<<<<< SEARCH
+def train_xy(t):
+    # moves left -> right, enters tunnel near end
+    p = t / DUR
+    x = -260 + p * 1180          # front loco nose
+    return x
+
+TUNNEL_X = 830
+TUNNEL_Y = 392
+=======
+def train_xy(t):
+    # moves left -> right, enters tunnel near end
+    p = t / DUR
+    x = -300 + p * 1230          # front loco nose
+    return x
+
+TUNNEL_X = 830
+TUNNEL_Y = 392
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    # re-draw tunnel rim front edge over train for depth
+    d.arc([tx - 6, ty - 46, tx + arch_w + 6, ty + 46], 180, 360, fill=(86, 94, 128), width=6)
+    d.line([tx - 6, ty + 2, tx - 6, ty + arch_h + 8], fill=(76, 84, 116), width=6)
+    d.line([tx + arch_w + 6, ty + 2, tx + arch_w + 6, ty + arch_h + 8], fill=(76, 84, 116), width=6)
+=======
+    # re-draw tunnel rim front edge over train for depth
+    d.arc([tx - 6, ty - 46, tx + arch_w + 6, ty + 46], 180, 360, fill=(104, 112, 150), width=7)
+    d.line([tx - 6, ty + 2, tx - 6, ty + arch_h + 8], fill=(90, 98, 132), width=7)
+    d.line([tx + arch_w + 6, ty + 2, tx + arch_w + 6, ty + arch_h + 8], fill=(90, 98, 132), width=7)
+    # stone base under arch
+    d.rectangle([tx - 12, ty + arch_h + 4, tx + arch_w + 12, ty + arch_h + 16], fill=(78, 86, 118))
+    d.rectangle([tx - 12, ty + arch_h + 4, tx + arch_w + 12, ty + arch_h + 7], fill=(118, 126, 162))
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    # fade out at the very end
+    if t > DUR - 0.55:
+        k = (DUR - t) / 0.55
+        img = Image.blend(Image.new("RGB", (W, H), (2, 3, 8)), img, max(0.0, k))
+    return img
+=======
+    # late section: keep the scene readable, slightly dim to night, then fade after train is in tunnel
+    if t > 6.6:
+        k = min(1.0, (t - 6.6) / 1.1)
+        dim = 1.0 - 0.36 * k
+        a2 = np.asarray(img, dtype=np.float32) * dim
+        img = Image.fromarray(a2.clip(0, 255).astype(np.uint8))
+    if t > DUR - 0.42:
+        k = max(0.0, (DUR - t) / 0.42)
+        img = Image.blend(Image.new("RGB", (W, H), (2, 3, 8)), img, k ** 0.8)
+    return img
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    frames = [0, 24, 48, 72, 96, 120, 144, 168, 191]
+=======
+    frames = [0, 24, 48, 72, 96, 132, 156, 176, 191]
+>>>>>>> REPLACE
