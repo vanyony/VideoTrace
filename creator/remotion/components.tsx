@@ -24,7 +24,9 @@ function stateAt(node:Node,time:number) {
 function Sprite({node}:{node:Node}) {
   const id=React.useId().replace(/[^\w-]/g,'');
   const hi=node.color, lo=node.fill;
-  return <svg width={node.width} height={node.height} viewBox="0 0 320 320" style={{overflow:'visible'}}>
+  const stretch = node.sprite === 'water' || node.sprite === 'ripple';
+  return <svg width={node.width} height={node.height} viewBox="0 0 320 320"
+    preserveAspectRatio={stretch ? 'none' : 'xMidYMid meet'} style={{overflow:'visible'}}>
     <defs>
       <radialGradient id={`body-${id}`} cx="30%" cy="22%" r="85%"><stop stopColor={hi}/><stop offset=".45" stopColor={lo}/><stop offset="1" stopColor="#10384f"/></radialGradient>
       <linearGradient id={`cloud-${id}`} x2=".3" y2="1"><stop stopColor="#f2fdff"/><stop offset=".6" stopColor={lo}/><stop offset="1" stopColor={hi}/></linearGradient>
