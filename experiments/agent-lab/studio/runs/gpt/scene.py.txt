@@ -1,0 +1,196 @@
+import numpy as np, math, random
+from PIL import Image,ImageDraw,ImageFilter,ImageChops
+r=random.Random(512)
+rng=np.random.default_rng(12)
+R=r.uniform
+def layer(w=1900,h=540):return Image.new('RGBA',(w,h))
+def glow(w,h,c):
+ y,x=np.mgrid[-1:1:complex(h),-1:1:complex(w)]
+ a=np.maximum(0,1-np.hypot(x,y))**2.7
+ im=Image.new('RGB',(w,h),c[:3])
+ im.putalpha(Image.fromarray((a*c[3]).astype('uint8')))
+ return im
+def light(im,g,x,y):
+ im.alpha_composite(g,(round(x-g.width/2),round(y-g.height/2)))
+def noise(w,h,sx,sy):
+ return np.asarray(Image.fromarray(rng.standard_normal((sy,sx)).astype('f')).resize((w,h),3))
+w=1140
+sky=layer(w)
+d=ImageDraw.Draw(sky)
+for i in range(540):
+ a=min(i/265,1)**1.5
+ d.line((0,i,w,i),tuple(int(b+a*c) for b,c in zip((6,13,37),(91,141,152))))
+for _ in range(490):
+ x=R(0,w);y=R(0,200);b=int(R(40,180));d.point((x,y),(b,b,min(255,b+37)))
+light(sky,glow(480,480,(141,217,255,150)),254,95)
+light(sky,glow(120,120,(186,239,255,157)),254,95)
+d.ellipse((231,72,277,118),'#efffff')
+cloud=layer(w)
+cloud.paste((136,192,219,255),(0,0,w,540))
+cloud.putalpha(Image.fromarray((np.clip(noise(w,540,13,40)+noise(w,540,45,88)*.35,0,2)*np.exp(-((np.arange(540)[:,None]-165)/68)**2)*53).astype('B')))
+sky.alpha_composite(cloud)
+def mountain(w,points,base,lit):
+ x=np.arange(w)
+ ridge=np.interp(x,*zip(*points))
+ def rough(n):
+  return np.interp(x,np.linspace(0,w,n),rng.normal(size=n))
+ ridge+=sum(rough(w//k)*k**.72 for k in [22,10,4,2])
+ out=np.zeros((540,w,4),'B')
+ z=ridge
+ for j in range(360):
+  shift=1 if j%3 else 0
+  z=np.roll(z,shift)*.982+(ridge+j*.93)*.018+1+rough(w//8)*.54+rough(w)*.22
+  z[:2]=ridge[:2]+j
+  slope=np.gradient(z)
+  l=np.clip(.22-slope*.63+rough(w//4)*.12,0,1)*np.clip(1-j/143,0,1)
+  fog=np.clip((z-205)/122,0,1)
+  color=np.array(base)+l[:,None]*np.array(lit)+fog[:,None]*[29,47,55]
+  for k in range(5):
+   out[np.clip((z+k).astype(int),0,539),x,:3]=color
+   out[np.clip((z+k).astype(int),0,539),x,3]=255
+ return Image.fromarray(out)
+sky.alpha_composite(mountain(w,[(0,130),(180,214),(355,142),(418,185),(650,88),(903,216),(1140,139)],(49,79,119),(68,85,84)))
+peak=mountain(1300,[(0,161),(202,267),(349,202),(455,129),(497,150),(586,54),(708,186),(766,151),(894,259),(1130,125),(1300,215)],(20,40,77),(109,133,141))
+def fir(d,x,y,h,c,s):
+ b=x+R(-.024,.024)*h
+ d.line((b,y-h,x,y),c,max(1,int(h*.023)))
+ for i in range(1,15):
+  t=i/16
+  for side in [-1,1]:
+   u=b+(x-b)*t;v=y-h+h*t
+   a=h*(.011+t*.16)*side*R(.58,1.26)
+   d.polygon([(u-side,v-h*.11),(u+a*.56,v),(u+a,v+h*.04),(u,v+h*.016)],c)
+   if h>24:d.polygon([(u,v-h*.092),(u+a*.52,v-h*.012),(u+a,v+h*.03),(u+a*.3,v-h*.007)],s)
+def hill(w,base,amp,c,s,size):
+ im=layer(w);d=ImageDraw.Draw(im)
+ ys=base+np.interp(np.arange(w),np.arange(0,w+65,65),[R(-amp,amp) for _ in range(len(range(0,w+65,65)))])
+ for i,y in enumerate(ys):
+  d.line((i,y,i,540),c)
+  if i%3==0:fir(d,i,y+3,R(.23,1)*size,c,s)
+ return im
+far=hill(1450,301,39,'#233e60','#486588',30)
+d=ImageDraw.Draw(far)
+lamp=glow(24,21,(255,151,67,189))
+d.polygon([(0,342),(275,299),(420,295),(641,332),(790,299),(920,291),(1150,300),(1450,342),(1450,540),(0,540)],'#233e60')
+for _ in range(67):
+ x=r.choice([340,375,793,912,1100])+R(-64,64);y=R(311,348)
+ d.rectangle((x,y,x+10,y+6),'#142843')
+ d.polygon([(x-2,y),(x+4,y-4),(x+12,y)],'#81a2b8')
+ light(far,lamp,x+3,y+3)
+ d.rectangle((x+2,y+2,x+4,y+3),'#ffdc92')
+near=hill(1690,402,42,'#10233e','#305071',48)
+bridge=layer()
+d=ImageDraw.Draw(bridge)
+for x in range(-80,1900,157):
+ d.rectangle((x,399,x+157,540),'#12253b')
+ for i in range(11):
+  for j in range(9):
+   a=x+((j*19+i%2*10)%157);b=403+i*13
+   v=r.randint(0,9)
+   d.rectangle((a,b,a+17,b+11),(17+v,35+v,55+v))
+ for k,c in [(80,'#314864'),(77,'#172b44'),(66,'#071326'),(55,(0,0,0,0))]:
+  d.ellipse((x+78-k,493-k,x+78+k,493+k),c)
+  d.rectangle((x+78-k,493,x+78+k,540),c)
+for y,h,c in [(388,18,'#0a192e'),(385,6,'#698da7'),(384,2,'#b3cedc'),(398,2,'#2b425b'),(380,3,'#091429')]:
+ d.rectangle((0,y,1900,y+h),c)
+train=layer(640,72)
+d=ImageDraw.Draw(train)
+for i in range(4):
+ x=3+158*i
+ d.rectangle((x-3,32,x+158,54),'#090f21')
+ for dx in (16,30,119,133):
+  d.ellipse((x+dx,54,x+dx+12,66),'#070e1b')
+  d.ellipse((x+dx+4,58,x+dx+8,62),'#354255')
+ d.rounded_rectangle((x,17,x+154,57),6,'#571e29')
+ d.rounded_rectangle((x,15,x+154,32),6,'#384558')
+ d.rounded_rectangle((x+2,14,x+151,19),3,'#90aaba')
+ d.rectangle((x,24,x+154,47),'#b36b47')
+ d.rectangle((x,25,x+154,46),'#341e23')
+ d.rectangle((x,51,x+154,52),'#d09359')
+ for j in range(9):
+  a=x+7+j*16
+  d.rounded_rectangle((a,28,a+11,42),2,r.choice(['#ffc465','#ffdc8a','#ffb553','#ffebac']))
+  d.rectangle((a+1,29,a+10,31),'#fff0b5')
+  if R(0,1)<.57:
+   b=a+R(3,8)
+   d.ellipse((b-2,35,b+2,39),'#6a3925')
+   d.rectangle((b-3,39,b+3,42),'#6a3925')
+  d.line((a,33,a+11,33),'#aa603a')
+ for a in [x+3,x+148]:d.line((a,24,a,54),'#926353')
+d.polygon([(623,22),(633,27),(639,45),(639,56),(622,56)],'#75272b')
+d.polygon([(624,28),(631,28),(635,39),(624,39)],'#ffdd85')
+d.rectangle((634,45,639,49),'#fffddb')
+d.rectangle((3,46,6,50),'#ff4731')
+portal=layer()
+d=ImageDraw.Draw(portal)
+for i in range(1110,1900,5):
+ y=334-(i-1110)*.66+24*math.sin(i*.039)+R(-7,7)
+ d.rectangle((i,y,i+5,540),'#0b192c')
+ fir(d,i,y+18,R(36,114),'#0c1b30','#385472')
+for k,c in [(67,'#7693a8'),(62,'#243852'),(52,'#0f2036'),(49,'#526880'),(45,'#040a14')]:
+ d.ellipse((1200-k*.74,346-k,1200+k*.74,346+k),c)
+ d.rectangle((1200-k*.74,346,1200+k*.74,389),c)
+for i in range(1,14):
+ a=i*math.pi/14
+ d.line([(1200+k*.74*math.cos(a),346-k*math.sin(a)) for k in [50,62]],'#0d1928',2)
+cover=layer()
+d=ImageDraw.Draw(cover)
+d.rectangle((1234,336,1899,540),'#0b1829')
+for i in range(195):
+ x=R(1241,1900);y=R(37,513)
+ if y<334-(x-1110)*.66+29:continue
+ a=R(18,74)
+ d.polygon([(x,y),(x+a,y-24),(x+a*1.6,y+84),(x+7,y+110)],r.choice(['#102038','#142743','#091931','#203855']))
+ d.polygon([(x,y),(x+a,y-24),(x+a*1.28,y-14),(x+a*.4,y+3)],'#628098')
+d.polygon([(1110,540),(1127,422),(1152,385),(1255,382),(1500,540)],'#102039')
+d.polygon([(1112,452),(1147,386),(1281,379),(1202,401),(1149,408)],'#65869e')
+for i in range(94):
+ x=R(1239,1800)
+ fir(d,x,R(389,562),R(65,229),'#071426','#28435c')
+front=hill(2240,548,48,'#050f21','#19344a',74)
+d=ImageDraw.Draw(front)
+for x in [32,76,627,668,1332,1481,1920]:
+ fir(d,x,568,R(115,227),'#050f21','#1a3248')
+snow=[(R(0,980),R(0,570),R(.2,1),R(21,54)) for _ in range(680)]
+halo=glow(213,135,(255,126,30,106))
+head=glow(132,97,(255,191,96,212))
+tail=glow(47,44,(255,39,9,212))
+beam=layer(180,94)
+ImageDraw.Draw(beam).polygon([(0,47),(173,8),(173,88)],(255,209,121,85))
+beam.putalpha(Image.fromarray((np.asarray(beam.getchannel('A'))*(1-np.arange(180)/180)**1.3*1.8).astype('B')))
+beam=beam.filter(ImageFilter.GaussianBlur(7))
+grain=Image.fromarray((rng.normal(0,2,(540,960))+127).astype('B')).convert('RGB')
+def frame(t):
+ cam=round(130*t-13*max(t-3,0)**2)
+ nose=round(222+217*t)
+ def crop(im,s=1):
+  x=round(cam*s)
+  return im.crop((x,0,x+960,540))
+ im=crop(sky,.058)
+ for obj,s in [(peak,.18),(far,.38),(near,.64),(bridge,1),(portal,1)]:im.alpha_composite(crop(obj,s))
+ z=nose-cam
+ fx=layer(960)
+ fx.alpha_composite(beam,(z-5,314))
+ for j in range(4):light(fx,halo,z-83-158*j,367)
+ fx.alpha_composite(train,(z-640,315))
+ for j in range(4):light(fx,halo,z-83-158*j,349)
+ light(fx,head,z,362)
+ light(fx,tail,z-636,363)
+ edge=min(960,1234-cam)
+ if edge<960:
+  fade=fx.crop((edge-35,0,edge,540))
+  fade.putalpha(Image.fromarray((np.asarray(fade.getchannel('A'))*np.linspace(1,.1,35)).astype('B')))
+  fx.paste(fade,(edge-35,0))
+ im.alpha_composite(fx.crop((0,0,edge,540)))
+ im.alpha_composite(crop(cover))
+ im.alpha_composite(crop(front,1.5))
+ flakes=layer(960)
+ d=ImageDraw.Draw(flakes)
+ for x,y,s,v in snow:
+  a=(x-cam*s-v*t*.42+5*math.sin(t+x))%980-10
+  b=(y+v*t*(s+.6))%570-15
+  d.line((a,b,a-s*2,b+s*2),(212,235,255,int(s*156)),1+(s>.92))
+ im.alpha_composite(flakes)
+ return ImageChops.add(im.convert('RGB'),grain,offset=-127)
+
+
