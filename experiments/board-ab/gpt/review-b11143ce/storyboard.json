@@ -1,0 +1,880 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "title": "一滴水的旅程",
+  "targetAudience": "普通观众",
+  "musicId": "none",
+  "scenes": [
+    {
+      "sceneId": "rise",
+      "template": "title",
+      "durationMs": 5000,
+      "headline": "蒸发",
+      "points": [
+        "太阳晒暖水面，水变成水蒸气"
+      ],
+      "animation": "fade",
+      "sourceRefs": [
+        "e_0_10000"
+      ],
+      "canvas": {
+        "layout": "full",
+        "background": "#FFFAE9",
+        "continuePrevious": false,
+        "camera": [
+          {
+            "timeMs": 0,
+            "x": 360,
+            "y": 640,
+            "zoom": 1
+          },
+          {
+            "timeMs": 5000,
+            "x": 374,
+            "y": 610,
+            "zoom": 1.07
+          }
+        ],
+        "elements": [
+          {
+            "id": "lake",
+            "kind": "sprite",
+            "sprite": "water",
+            "x": 360,
+            "y": 1140,
+            "width": 1150,
+            "height": 540,
+            "color": "#168F9E",
+            "fill": "#62DACC",
+            "z": 4,
+            "keyframes": []
+          },
+          {
+            "id": "sun",
+            "kind": "sprite",
+            "sprite": "sun",
+            "x": 156,
+            "y": 488,
+            "width": 250,
+            "height": 250,
+            "color": "#F5A42A",
+            "fill": "#FFD962",
+            "z": 2,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "rotation": -14
+              },
+              {
+                "timeMs": 5000,
+                "rotation": 25
+              }
+            ]
+          },
+          {
+            "id": "v1",
+            "kind": "path",
+            "curve": {
+              "points": [
+                {
+                  "x": 218,
+                  "y": 920
+                },
+                {
+                  "x": 122,
+                  "y": 675
+                },
+                {
+                  "x": 440,
+                  "y": 736
+                },
+                {
+                  "x": 358,
+                  "y": 483
+                }
+              ],
+              "startMs": 0,
+              "endMs": 2350,
+              "loop": true
+            },
+            "color": "#139FAB",
+            "z": 3,
+            "keyframes": []
+          },
+          {
+            "id": "v2",
+            "kind": "path",
+            "curve": {
+              "points": [
+                {
+                  "x": 427,
+                  "y": 920
+                },
+                {
+                  "x": 589,
+                  "y": 752
+                },
+                {
+                  "x": 320,
+                  "y": 675
+                },
+                {
+                  "x": 482,
+                  "y": 425
+                }
+              ],
+              "startMs": 0,
+              "endMs": 1850,
+              "loop": true
+            },
+            "color": "#20B7C7",
+            "z": 3,
+            "keyframes": []
+          },
+          {
+            "id": "v3",
+            "kind": "path",
+            "curve": {
+              "points": [
+                {
+                  "x": 552,
+                  "y": 920
+                },
+                {
+                  "x": 470,
+                  "y": 772
+                },
+                {
+                  "x": 670,
+                  "y": 635
+                },
+                {
+                  "x": 575,
+                  "y": 553
+                }
+              ],
+              "startMs": 0,
+              "endMs": 2170,
+              "loop": true
+            },
+            "color": "#F3AA2D",
+            "z": 3,
+            "keyframes": []
+          },
+          {
+            "id": "title",
+            "text": "蒸发",
+            "kind": "text",
+            "x": 360,
+            "y": 164,
+            "width": 620,
+            "height": 170,
+            "fontSize": 98,
+            "color": "#103F59",
+            "space": "screen",
+            "z": 15
+          },
+          {
+            "id": "caption",
+            "text": "太阳晒暖水面，水变成水蒸气",
+            "kind": "text",
+            "x": 360,
+            "y": 1160,
+            "width": 620,
+            "height": 100,
+            "fontSize": 38,
+            "color": "#07394C",
+            "space": "screen",
+            "z": 15
+          }
+        ]
+      }
+    },
+    {
+      "sceneId": "gather",
+      "template": "title",
+      "durationMs": 5000,
+      "headline": "凝结成云",
+      "points": [
+        "水蒸气遇冷，凝成小水滴"
+      ],
+      "animation": "fade",
+      "sourceRefs": [
+        "e_10000_20000"
+      ],
+      "canvas": {
+        "layout": "full",
+        "background": "#FFFAE9",
+        "continuePrevious": true,
+        "camera": [
+          {
+            "timeMs": 0,
+            "x": 374,
+            "y": 610,
+            "zoom": 1.07
+          },
+          {
+            "timeMs": 4000,
+            "x": 391,
+            "y": 593,
+            "zoom": 1.15
+          }
+        ],
+        "elements": [
+          {
+            "id": "lake",
+            "kind": "sprite",
+            "sprite": "water",
+            "x": 360,
+            "y": 1140,
+            "width": 1150,
+            "height": 540,
+            "color": "#168F9E",
+            "fill": "#62DACC",
+            "z": 4,
+            "keyframes": []
+          },
+          {
+            "id": "sun",
+            "kind": "sprite",
+            "sprite": "sun",
+            "x": 156,
+            "y": 488,
+            "width": 250,
+            "height": 250,
+            "color": "#F5A42A",
+            "fill": "#FFD962",
+            "z": 2,
+            "keyframes": [
+              {
+                "timeMs": 2000,
+                "x": 196,
+                "y": 477,
+                "scale": 0.78
+              }
+            ]
+          },
+          {
+            "id": "v1",
+            "kind": "path",
+            "curve": {
+              "points": [
+                {
+                  "x": 218,
+                  "y": 920
+                },
+                {
+                  "x": 122,
+                  "y": 675
+                },
+                {
+                  "x": 440,
+                  "y": 736
+                },
+                {
+                  "x": 358,
+                  "y": 483
+                }
+              ],
+              "startMs": 0,
+              "endMs": 2350,
+              "loop": true
+            },
+            "color": "#139FAB",
+            "z": 3,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 1
+              },
+              {
+                "timeMs": 1000,
+                "opacity": 0
+              }
+            ]
+          },
+          {
+            "id": "v2",
+            "kind": "path",
+            "curve": {
+              "points": [
+                {
+                  "x": 427,
+                  "y": 920
+                },
+                {
+                  "x": 589,
+                  "y": 752
+                },
+                {
+                  "x": 320,
+                  "y": 675
+                },
+                {
+                  "x": 482,
+                  "y": 425
+                }
+              ],
+              "startMs": 0,
+              "endMs": 1850,
+              "loop": true
+            },
+            "color": "#20B7C7",
+            "z": 3,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 1
+              },
+              {
+                "timeMs": 1000,
+                "opacity": 0
+              }
+            ]
+          },
+          {
+            "id": "cloud",
+            "kind": "sprite",
+            "sprite": "cloud",
+            "x": 400,
+            "y": 513,
+            "width": 490,
+            "height": 490,
+            "color": "#499FC9",
+            "fill": "#D7F4FF",
+            "z": 7,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "scale": 0.25,
+                "opacity": 0
+              },
+              {
+                "timeMs": 1100,
+                "scale": 0.56,
+                "opacity": 1
+              },
+              {
+                "timeMs": 2900,
+                "scale": 1.06
+              },
+              {
+                "timeMs": 3500,
+                "scale": 1
+              }
+            ]
+          },
+          {
+            "id": "left",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 274,
+            "y": 670,
+            "width": 68,
+            "height": 68,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 2020,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 3260,
+                "opacity": 1,
+                "scale": 1
+              }
+            ]
+          },
+          {
+            "id": "hero",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 395,
+            "y": 682,
+            "width": 107,
+            "height": 107,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 2580,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 4450,
+                "opacity": 1,
+                "scale": 1
+              }
+            ]
+          },
+          {
+            "id": "right",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 513,
+            "y": 663,
+            "width": 59,
+            "height": 59,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 1760,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 2840,
+                "opacity": 1,
+                "scale": 1
+              }
+            ]
+          },
+          {
+            "id": "title",
+            "text": "凝结成云",
+            "kind": "text",
+            "x": 360,
+            "y": 164,
+            "width": 620,
+            "height": 170,
+            "fontSize": 98,
+            "color": "#103F59",
+            "space": "screen",
+            "z": 15
+          },
+          {
+            "id": "caption",
+            "text": "水蒸气遇冷，凝成小水滴",
+            "kind": "text",
+            "x": 360,
+            "y": 1160,
+            "width": 620,
+            "height": 100,
+            "fontSize": 38,
+            "color": "#07394C",
+            "space": "screen",
+            "z": 15
+          }
+        ]
+      }
+    },
+    {
+      "sceneId": "return",
+      "template": "title",
+      "durationMs": 5000,
+      "headline": "降雨",
+      "points": [
+        "水滴长大，落回水面"
+      ],
+      "animation": "fade",
+      "sourceRefs": [
+        "e_20000_30000"
+      ],
+      "canvas": {
+        "layout": "full",
+        "background": "#FFFAE9",
+        "continuePrevious": true,
+        "camera": [
+          {
+            "timeMs": 0,
+            "x": 391,
+            "y": 593,
+            "zoom": 1.15
+          },
+          {
+            "timeMs": 3350,
+            "x": 365,
+            "y": 670,
+            "zoom": 1.04
+          }
+        ],
+        "elements": [
+          {
+            "id": "lake",
+            "kind": "sprite",
+            "sprite": "water",
+            "x": 360,
+            "y": 1140,
+            "width": 1150,
+            "height": 540,
+            "color": "#168F9E",
+            "fill": "#62DACC",
+            "z": 4,
+            "keyframes": []
+          },
+          {
+            "id": "sun",
+            "kind": "sprite",
+            "sprite": "sun",
+            "x": 156,
+            "y": 488,
+            "width": 250,
+            "height": 250,
+            "color": "#F5A42A",
+            "fill": "#FFD962",
+            "z": 2,
+            "keyframes": []
+          },
+          {
+            "id": "cloud",
+            "kind": "sprite",
+            "sprite": "cloud",
+            "x": 400,
+            "y": 513,
+            "width": 490,
+            "height": 490,
+            "color": "#499FC9",
+            "fill": "#D7F4FF",
+            "z": 7,
+            "keyframes": []
+          },
+          {
+            "id": "left",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 274,
+            "y": 670,
+            "width": 68,
+            "height": 68,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 1,
+                "scale": 1
+              },
+              {
+                "timeMs": 560,
+                "scale": 1
+              },
+              {
+                "timeMs": 1060,
+                "scale": 1.28
+              },
+              {
+                "timeMs": 1910,
+                "scale": 1.28,
+                "opacity": 1
+              },
+              {
+                "timeMs": 2040,
+                "opacity": 0,
+                "scale": 0.4
+              }
+            ],
+            "curve": {
+              "points": [
+                {
+                  "x": 274,
+                  "y": 670
+                },
+                {
+                  "x": 269,
+                  "y": 732
+                },
+                {
+                  "x": 209,
+                  "y": 815
+                },
+                {
+                  "x": 207,
+                  "y": 937
+                }
+              ],
+              "startMs": 560,
+              "endMs": 2040,
+              "loop": false
+            }
+          },
+          {
+            "id": "right",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 513,
+            "y": 663,
+            "width": 59,
+            "height": 59,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 1,
+                "scale": 1
+              },
+              {
+                "timeMs": 100,
+                "scale": 1
+              },
+              {
+                "timeMs": 600,
+                "scale": 1.28
+              },
+              {
+                "timeMs": 1330,
+                "scale": 1.28,
+                "opacity": 1
+              },
+              {
+                "timeMs": 1460,
+                "opacity": 0,
+                "scale": 0.4
+              }
+            ],
+            "curve": {
+              "points": [
+                {
+                  "x": 513,
+                  "y": 663
+                },
+                {
+                  "x": 545,
+                  "y": 753
+                },
+                {
+                  "x": 508,
+                  "y": 830
+                },
+                {
+                  "x": 509,
+                  "y": 920
+                }
+              ],
+              "startMs": 100,
+              "endMs": 1460,
+              "loop": false
+            }
+          },
+          {
+            "id": "hero",
+            "kind": "sprite",
+            "sprite": "droplet",
+            "x": 395,
+            "y": 682,
+            "width": 107,
+            "height": 107,
+            "color": "#0B70AB",
+            "fill": "#47BDFF",
+            "z": 6,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 1,
+                "scale": 1
+              },
+              {
+                "timeMs": 1610,
+                "scale": 1
+              },
+              {
+                "timeMs": 2110,
+                "scale": 1.28
+              },
+              {
+                "timeMs": 3390,
+                "scale": 1.28,
+                "opacity": 1
+              },
+              {
+                "timeMs": 3520,
+                "opacity": 0,
+                "scale": 0.4
+              }
+            ],
+            "curve": {
+              "points": [
+                {
+                  "x": 395,
+                  "y": 682
+                },
+                {
+                  "x": 402,
+                  "y": 740
+                },
+                {
+                  "x": 339,
+                  "y": 824
+                },
+                {
+                  "x": 346,
+                  "y": 976
+                }
+              ],
+              "startMs": 1610,
+              "endMs": 3520,
+              "loop": false
+            }
+          },
+          {
+            "id": "a",
+            "kind": "sprite",
+            "sprite": "ripple",
+            "x": 207,
+            "y": 937,
+            "width": 162,
+            "height": 38.879999999999995,
+            "color": "#FFFFED",
+            "fill": "#BFFFF2",
+            "z": 8,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 1990,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 2100,
+                "opacity": 1,
+                "scale": 0.42
+              },
+              {
+                "timeMs": 2610,
+                "opacity": 0.84,
+                "scale": 1
+              },
+              {
+                "timeMs": 3310,
+                "opacity": 0,
+                "scale": 1.54
+              }
+            ]
+          },
+          {
+            "id": "b",
+            "kind": "sprite",
+            "sprite": "ripple",
+            "x": 509,
+            "y": 920,
+            "width": 144,
+            "height": 34.56,
+            "color": "#FFFFED",
+            "fill": "#BFFFF2",
+            "z": 8,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 1410,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 1520,
+                "opacity": 1,
+                "scale": 0.42
+              },
+              {
+                "timeMs": 2030,
+                "opacity": 0.84,
+                "scale": 1
+              },
+              {
+                "timeMs": 2730,
+                "opacity": 0,
+                "scale": 1.54
+              }
+            ]
+          },
+          {
+            "id": "splash",
+            "kind": "sprite",
+            "sprite": "ripple",
+            "x": 346,
+            "y": 976,
+            "width": 345,
+            "height": 82.8,
+            "color": "#FFFFED",
+            "fill": "#BFFFF2",
+            "z": 8,
+            "keyframes": [
+              {
+                "timeMs": 0,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 3440,
+                "opacity": 0,
+                "scale": 0.25
+              },
+              {
+                "timeMs": 3550,
+                "opacity": 1,
+                "scale": 0.42
+              },
+              {
+                "timeMs": 4060,
+                "opacity": 0.84,
+                "scale": 1
+              },
+              {
+                "timeMs": 4760,
+                "opacity": 0,
+                "scale": 1.54
+              }
+            ]
+          },
+          {
+            "id": "title",
+            "text": "降雨",
+            "kind": "text",
+            "x": 360,
+            "y": 164,
+            "width": 620,
+            "height": 170,
+            "fontSize": 98,
+            "color": "#103F59",
+            "space": "screen",
+            "z": 15
+          },
+          {
+            "id": "caption",
+            "text": "水滴长大，落回水面",
+            "kind": "text",
+            "x": 360,
+            "y": 1160,
+            "width": 620,
+            "height": 100,
+            "fontSize": 38,
+            "color": "#07394C",
+            "space": "screen",
+            "z": 15
+          }
+        ]
+      }
+    }
+  ]
+}
