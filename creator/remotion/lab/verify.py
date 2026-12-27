@@ -1,6 +1,6 @@
 """Check the local 30-second proof and export a contact sheet from the encoded MP4."""
 from pathlib import Path
-import subprocess
+import subprocess, sys
 import imageio_ffmpeg as ff
 from PIL import Image
 
@@ -17,7 +17,7 @@ def verify(video):
         meta = next(reader)
         assert meta['source_size'] == (1280, 720) and meta['fps'] == 24
         sheet = Image.new('RGB', (960, 810))
-        samples = [48, 156, 258, 413, 504, 696]
+        samples = [48, 172, 336, 477, 596, 696] if video.stem == 'sine' else [48, 156, 258, 413, 504, 696]
         for frame, raw in enumerate(reader):
             if frame not in samples:
                 continue
@@ -31,4 +31,5 @@ def verify(video):
     print(f'{frames} frames, {seconds}s, {len(audio)/16000:.2f}s audio')
 
 if __name__ == '__main__':
-    verify(Path(__file__).resolve().parents[2] / 'data/animation-first/atmosphere.mp4')
+    root = Path(__file__).resolve().parents[2] / 'data/animation-first'
+    verify(root / ('sine/sine.mp4' if '--sine' in sys.argv else 'atmosphere.mp4'))

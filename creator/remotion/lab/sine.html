@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>正弦里藏着什么？</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 30%,#162340,#060a14 85%);min-height:100vh;color:#f4f4ff;font:16px "Microsoft YaHei",sans-serif}
+main{width:min(960px,94vw);margin:auto;padding:4vh 0}
+header,footer,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,36px);margin:0}small{color:#60e9d0;letter-spacing:3px}
+canvas{width:100%;touch-action:none;cursor:crosshair;display:block}
+button{background:#60e9d0;color:#061221;border:0;border-radius:24px;padding:10px 20px;font:inherit;cursor:pointer}
+button+button{background:#263550;color:white}label{flex:1;min-width:250px}input{flex:1;accent-color:#ffce66;min-width:90px}
+output{min-width:58px;font-variant-numeric:tabular-nums;color:#ffce66}
+p{color:#b5c2d8;line-height:1.7}strong{font:24px Georgia;color:#ffce66}
+</style>
+<main>
+<small>微积分　/　互动实验</small>
+<header><h1>正弦里藏着什么？</h1><strong id="value"></strong></header>
+<canvas width="1920" height="1040" aria-label="正弦曲线及其割线或切线斜率图"></canvas>
+<footer>
+<label>位置 x<input id="pos" type="range" min="0" max="1000" value="0"><output id="at"></output></label>
+<label>间距 h<input id="gap" type="range" min="0" max="250" value="250"><output id="step"></output></label>
+<button id="limit">让 h 趋近 0</button><button id="play">自动走一圈</button>
+</footer>
+<p>拖动上图或位置滑块，观察下方的金色轨迹。把间距缩到零，再看波峰和波谷处的斜率。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
+c.scale(2,2);
+const tau=2*Math.PI, X=u=>106+u*730/tau, Y=y=>135-86*y, D=y=>377-86*y;
+const cyan='#60e9d0',gold='#ffce66',pink='#ff879e',gray='#93a8c7';
+function line(a,b,d,e,color,width=1){
+ c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()
+}
+function dot(x,y,color){
+ c.fillStyle=color;c.beginPath();c.arc(x,y,7,0,tau);c.fill()
+}
+function draw(){
+ const x=+$('pos').value*tau/1000,h=+$('gap').value*tau/1000;
+ const m=u=>h?(Math.sin(u+h)-Math.sin(u))/h:Math.cos(u);
+ $('at').value=x.toFixed(3);$('step').value=h.toFixed(3);
+ $('value').textContent=(h?'Δy / h':'cos x')+' = '+(Math.abs(m(x))<1e-6?0:m(x)).toFixed(3);
+ c.clearRect(0,0,960,520);c.font='19px Microsoft YaHei';c.textAlign='center';
+ for(const [f,name,color] of [[Y,'正弦',cyan],[D,h?'割线斜率':'切线斜率',gold]]){
+  c.fillStyle=color;c.fillText(name,52,f(0)-14);
+  for(const y of [-1,0,1])line(90,f(y),944,f(y),y?'#28354b':gray);
+  line(106,f(-1)-15,106,f(1)+15,gray)
+ }
+ c.fillStyle=gray;
+ ['0','π/2','π','3π/2','2π'].forEach((s,i)=>{
+  const a=X(i*tau/4);line(a,36,a,471,'#32415b');c.fillText(s,a,498)
+ });
+ for(let i=0;i<459;i++){
+  const u=i/400*tau,w=(i+1)/400*tau;
+  line(X(u),Y(Math.sin(u)),X(w),Y(Math.sin(w)),cyan,3);
+  if(i<400)line(X(u),D(m(u)),X(w),D(m(w)),u<=x?gold:'#766443',3)
+ }
+ const y=Math.sin(x);
+ c.save();c.beginPath();c.rect(80,12,870,238);c.clip();
+ line(X(x-1),Y(y-m(x)),X(x+h+1),Y(y+(h+1)*m(x)),gold,3);
+ if(h)dot(X(x+h),Y(Math.sin(x+h)),pink);
+ c.restore();
+ c.setLineDash([5,6]);line(X(x),Y(y),X(x),D(m(x)),gray,2);c.setLineDash([]);
+ dot(X(x),Y(y),cyan);dot(X(x),D(m(x)),gold)
+}
+let raf;
+function stop(){cancelAnimationFrame(raf);$('play').textContent='自动走一圈'}
+function animate(id,to,duration){
+ stop();const from=+$(id).value,start=performance.now();
+ if(id==='pos')$('play').textContent='暂停';
+ function frame(now){
+  const p=Math.min(1,(now-start)/duration);
+  $(id).value=from+(to-from)*p;draw();
+  if(p<1)raf=requestAnimationFrame(frame);else stop()
+ }
+ raf=requestAnimationFrame(frame)
+}
+$('limit').onclick=()=>animate('gap',0,1800);
+$('play').onclick=()=>{
+ if($('play').textContent==='暂停')return stop();
+ if(+$('pos').value===1000)$('pos').value=0;
+ animate('pos',1000,8*(1000-+$('pos').value))
+};
+for(const id of ['gap','pos'])$(id).oninput=()=>{stop();draw()};
+function drag(e){
+ const r=canvas.getBoundingClientRect();stop();
+ $('pos').value=((e.clientX-r.left)*960/r.width-106)*1000/730;draw()
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag(e)};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))drag(e)};
+draw();
+</script>
+</html>
