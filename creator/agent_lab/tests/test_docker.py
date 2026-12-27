@@ -59,3 +59,10 @@ def frame(t): return Image.new('RGB',(1280,720),'#29445b')
 """
             self.assertEqual(render(mat,run,code,job["subtitles"]),trace)
             self.assertEqual(analyze(mat,run,trace)["subtitleEdgeRanges"],[])
+            with self.assertRaisesRegex(RenderError, "Copy cached images"):
+                render(mat,run,code+"""
+canvas = Image.new("RGB",(1280,720))
+def frame(t):
+    canvas.putpixel((int(t*24),0),(255,0,0))
+    return canvas
+""",job["subtitles"],[0,24])

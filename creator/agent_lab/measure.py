@@ -110,6 +110,3 @@ def scan_frames(stream, fps, count):
                 dark=list(runs(black,max(1,fps//6))),
                 still=[(max(0,a-1),b) for a,b in runs(changes<.00025,2*fps)],
                 changes=[round(float(x),5) for x in changes])
-
-
-

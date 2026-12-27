@@ -88,8 +88,17 @@ def run():
         page = Image.new("RGB", (1440, 300*((len(samples)+2)//3)), "#101820")
         for j, i in enumerate(samples):
             x, y = j%3*480, j//3*300
-            page.paste(paint(i).resize((480, 270)), (x, y+30))
+            pic = paint(i)
+            if j == 0:
+                first_pixels = pic.tobytes()
+            page.paste(pic.resize((480, 270)), (x, y+30))
             ImageDraw.Draw(page).text((x+5, y+2), f"{i/fps:.3f}s", font=fonts[-1], fill="white")
+        # Revisit the same moment after other scenes. Mutable backgrounds and
+        # unseeded randomness otherwise make previews diverge from exports.
+        trace.pop(samples[0], None)
+        if paint(samples[0]).tobytes() != first_pixels:
+            raise ValueError("frame(t) changes when revisiting the same time. Copy cached images "
+                             "before drawing, reset scene state and seed any randomness by frame.")
         buf = io.BytesIO()
         page.save(buf, format="JPEG", quality=93)
         raw = buf.getvalue()

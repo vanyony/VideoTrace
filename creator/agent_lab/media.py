@@ -148,7 +148,9 @@ class Material:
                 for i in uniform(b-a+1, 3):
                     pairs[a+i] = trace[a+i]
         jumps = sorted({k for j in report["jumps"][:2] for k in (j["frame"]-1, j["frame"])})
-        keys = set(sample) | set(pairs) | set(jumps if enhanced else [])
+        risks = sorted(report.get("subtitleEdgeRanges", []), key=lambda x:x[0]-x[1])[:3]
+        bottom = [(a+b)//2 for a,b in risks] if enhanced else []
+        keys = set(sample) | set(pairs) | set(jumps if enhanced else []) | set(bottom)
         pics = images(folder/"movie.mp4", keys, SIZE)
         result = []
         for i in range(0, len(sample), 12):
@@ -159,6 +161,15 @@ class Material:
             out = folder/"changes.jpg"
             sheet([(f"{k/FPS:.3f}s", pics[k]) for k in jumps], out, 2, 640)
             result.append(out)
+        if bottom:
+            out = folder/"subtitle-zone.jpg"
+            rows = []
+            for k in bottom:
+                pic = pics[k].crop((0, 530, 1280, 720))
+                ImageDraw.Draw(pic).line((0, 99, 1279, 99), fill="#ff5252", width=2)
+                rows.append((f"{k/FPS:.3f}s  |  below red = subtitles only", pic))
+            sheet(rows, out, 1, 1280)
+            result.append(out)
         if pairs:
             src = self.source(pairs.values())
             for i in range(0, len(pairs), 3):
@@ -166,7 +177,8 @@ class Material:
                 for k in list(pairs)[i:i+3]:
                     s = pairs[k]
                     panel = Image.new("RGB", (1440, 475), "#09141f")
-                    panel.paste(fit(src[s], 640, 450), (0, 25))
+                    left = fit(src[s], 640, 450)
+                    panel.paste(left, ((640-left.width)//2, 25+(450-left.height)//2))
                     panel.paste(pics[k].resize((800, 450)), (640, 25))
                     panels.append((f"Source {self.info['start']+s/FPS:.3f}s   |   Output {k/FPS:.3f}s", panel))
                 dest = folder/f"match-{i//3}.jpg"

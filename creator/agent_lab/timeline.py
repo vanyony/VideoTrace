@@ -28,6 +28,9 @@ def normalize(cuts, job, info):
         start, end, source, place, crop = item
         check(all(number(x) for x in (start, end, source)) and 0 <= start < end <= job["duration"],
               "Invalid output interval")
+        if job.get("cue_windows"):
+            left, right = job["cue_windows"][len(ranges)]
+            check(left <= start < end <= right, f"Clip {len(ranges)+1} must fit [{left}, {right}]")
         first, stop = (math.ceil(t*FPS-1e-8) for t in (start, end))
         index = round((source-info["start"])*FPS)
         length = stop-first

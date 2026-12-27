@@ -139,6 +139,8 @@ class Lab(unittest.TestCase):
                 normalize(bad,job,info)
         with self.assertRaises(ValueError):
             from_code("CUTS=unknown()",job,info)
+        with self.assertRaises(ValueError):
+            normalize([a,b],job | {"cue_windows":[[0,1],[3,5]]},info)
 
     def test_rewrite(self):
         class Client:
