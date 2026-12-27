@@ -166,8 +166,7 @@ class Material:
                 for k in list(pairs)[i:i+3]:
                     s = pairs[k]
                     panel = Image.new("RGB", (1440, 475), "#09141f")
-                    panel.paste(src[s].resize((640, 450), Image.Resampling.LANCZOS)
-                                if src[s].size == (640, 450) else fit(src[s], 640, 450), (0, 25))
+                    panel.paste(fit(src[s], 640, 450), (0, 25))
                     panel.paste(pics[k].resize((800, 450)), (640, 25))
                     panels.append((f"Source {self.info['start']+s/FPS:.3f}s   |   Output {k/FPS:.3f}s", panel))
                 dest = folder/f"match-{i//3}.jpg"

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import imageio_ffmpeg as ff
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 
 def run():
@@ -19,6 +19,7 @@ def run():
     if info:
         Path("/tmp/input.mp4").write_bytes(base64.b64decode(job.pop("movie")))
     trace = {}
+    subtitle_risk = []
     current = None
 
     @functools.lru_cache(maxsize=4)
@@ -52,6 +53,10 @@ def run():
         image = ns["frame"](t).convert("RGB")
         if image.size != tuple(job["size"]):
             raise ValueError(f"frame({t}) returned {image.size}, expected {job['size']}")
+        strip = image.crop((0, image.height-job["margin"], image.width, image.height))
+        edge = strip.convert("L").filter(ImageFilter.FIND_EDGES).crop((2, 2, strip.width-2, strip.height-2))
+        if sum(edge.histogram()[70:]) > 35:
+            subtitle_risk.append(i)
         draw = ImageDraw.Draw(image)
         for a, b, text in job["lines"]:
             if a <= t < b:
@@ -86,7 +91,7 @@ def run():
         finally:
             writer.close()
         raw = Path("/tmp/movie.mp4").read_bytes()
-    return json.dumps(trace).encode()+b"\n"+raw
+    return json.dumps(dict(trace=trace, risk=subtitle_risk)).encode()+b"\n"+raw
 
 
 if __name__ == "__main__":

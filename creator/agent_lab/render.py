@@ -10,8 +10,8 @@ from uuid import uuid4
 import imageio_ffmpeg as ff
 import numpy as np
 
-from .job import FPS, SIZE, check, save
-from .measure import WIDTH, HEIGHT, scan_frames, source_spans
+from .job import FPS, SIZE, MARGIN, check, load, save
+from .measure import WIDTH, HEIGHT, scan_frames, source_spans, runs
 
 WORKER = Path(__file__).with_name("sandbox")/"worker.py"
 
@@ -81,7 +81,7 @@ def render(material, folder, code, lines, samples=()):
     job, info = material.job, material.info
     count = round(job["duration"]*FPS)
     check(len(samples) <= 12 and all(0 <= i < count for i in samples), "Invalid preview range")
-    request = dict(proxy=info, fps=FPS, count=count, size=SIZE, code=code, lines=lines,
+    request = dict(proxy=info, fps=FPS, count=count, size=SIZE, margin=MARGIN, code=code, lines=lines,
                    samples=list(samples), font=base64.b64encode(Path(job["font"]).read_bytes()).decode())
     proxy = material.run/"proxy.mp4"
     if info:
@@ -99,11 +99,12 @@ def render(material, folder, code, lines, samples=()):
         return
     if raw[4:8] != b"ftyp":
         raise RenderError("Expected MP4")
-    trace = {int(k): v for k, v in json.loads(header).items()}
+    metadata = json.loads(header)
+    trace = {int(k): v for k, v in metadata["trace"].items()}
     if not all(info and type(v) is int and 0 <= v < info["frames"] and 0 <= k < count
                for k, v in trace.items()):
         raise RenderError("Invalid source trace")
-    save(folder/"trace.json", trace)
+    save(folder/"trace.json", metadata)
     (folder/"movie.mp4").write_bytes(raw)
     return trace
 
@@ -120,6 +121,8 @@ def analyze(material, folder, trace):
     finally:
         reader.close()
     report.pop("changes")
+    risk = set(load(folder/"trace.json")["risk"])
+    report["subtitleEdgeRanges"] = list(runs((i in risk for i in range(count)), 3))
     checks = {"visible": not report["dark"]}
     if material.info:
         info = material.info

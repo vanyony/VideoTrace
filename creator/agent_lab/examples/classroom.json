@@ -1,0 +1,18 @@
+{
+  "brief": "用原片板书和原创二维动画解释二元一次方程组。第一段实拍展示第一个完整方程，第二段实拍展示画线或圈出交点。动画中逐步画出两条直线，标出交点并代入验算。保留原片比例，不重绘人物，标注 MIT OCW。",
+  "duration": 30,
+  "source": "../../data/animation-first/course/classroom.mp4",
+  "window": [0, 300],
+  "credit": "Gilbert Strang · MIT OCW 18.06 Lecture 1 · 节选与中文改编 · CC BY-NC-SA 4.0 · https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/resources/lecture-1-the-geometry-of-linear-equations/",
+  "inserts": [2, 6, 10],
+  "subtitles": [
+    [0.25, 3.8, "解方程组，为什么可以画两条直线？"],
+    [4, 7.8, "看黑板上写的第一个方程。"],
+    [8, 11.8, "二倍的 x 减去 y，等于零。"],
+    [12, 15.8, "满足它的所有点，连成一条过原点的直线。"],
+    [16, 20.1, "第二个方程，负 x 加二倍的 y，等于三。"],
+    [20.4, 23.8, "两条线相交的地方，有什么特别？"],
+    [24, 29.6, "把一和二代进去，两式都成立。这个交点，就是方程组的解。"]
+  ],
+  "budget": {"calls": 12, "tokens": 150000, "stale": 2}
+}
