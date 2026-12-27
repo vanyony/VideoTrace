@@ -30,9 +30,11 @@ def docker_command(name, tmp_mb):
             WORKER.read_text("utf8")]
 
 
-def invoke(payload, timeout, tmp_mb):
+def invoke(payload, timeout, tmp_mb, *, worker=WORKER, output_limit=192 << 20):
     name = "vt-lab-"+uuid4().hex
-    proc = subprocess.Popen(docker_command(name, tmp_mb), stdin=subprocess.PIPE,
+    command = docker_command(name, tmp_mb)
+    command[-1] = worker.read_text("utf8")
+    proc = subprocess.Popen(command, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = bytearray(), bytearray()
     overflow = threading.Event()
@@ -53,7 +55,7 @@ def invoke(payload, timeout, tmp_mb):
         except (BrokenPipeError, OSError):
             pass
 
-    threads = [threading.Thread(target=read, args=(proc.stdout, out, 192 << 20)),
+    threads = [threading.Thread(target=read, args=(proc.stdout, out, output_limit)),
                threading.Thread(target=read, args=(proc.stderr, err, 1 << 20)),
                threading.Thread(target=send)]
     for worker in threads:

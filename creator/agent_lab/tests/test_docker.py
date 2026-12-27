@@ -14,6 +14,15 @@ from ..render import render, analyze, RenderError
 
 @unittest.skipUnless(os.getenv("LAB_DOCKER_TEST") == "1", "opt-in Docker test")
 class DockerTest(unittest.TestCase):
+    def test_review_probe(self):
+        from ..probes import probe
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"frame-12.jpg"
+            Image.new("RGB", (30, 20)).save(path)
+            self.assertEqual(probe("print(times, frames[0].size, len(source))", [path], "abc").strip(),
+                             "[0.5] (30, 20) 3")
+            self.assertIn("ZeroDivisionError", probe("print(1/0)", [], ""))
+
     def test_offline_pipeline(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
