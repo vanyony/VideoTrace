@@ -42,7 +42,9 @@ def run():
         pos = index % fps * w*h*3
         return Image.frombytes("RGB", (w, h), chunk(index//fps)[pos:pos+w*h*3])
 
-    ns = {"__name__": "scene", "source_frame": source_frame}
+    ns = {"__name__": "scene"}
+    if not job["cuts"]:
+        ns["source_frame"] = source_frame
     exec(compile(job["code"], "scene.py", "exec"), ns)
     fonts = [ImageFont.truetype("/tmp/font.ttc", n) for n in (30, 27, 24, 21)]
 
@@ -53,6 +55,17 @@ def run():
         image = ns["frame"](t).convert("RGB")
         if image.size != tuple(job["size"]):
             raise ValueError(f"frame({t}) returned {image.size}, expected {job['size']}")
+        for cut in job["cuts"] or []:
+            if cut["first"] <= i < cut["stop"]:
+                src = source_frame(info["start"]+(cut["index"]+i-cut["first"])/fps)
+                if cut["crop"]:
+                    src = src.crop(cut["crop"])
+                l, top, r, b = cut["place"]
+                scale = min((r-l)/src.width, (b-top)/src.height)
+                src = src.resize((max(1,round(src.width*scale)), max(1,round(src.height*scale))),
+                                 Image.Resampling.LANCZOS)
+                image.paste(src, ((l+r-src.width)//2, (top+b-src.height)//2))
+                break
         strip = image.crop((0, image.height-job["margin"], image.width, image.height))
         edge = strip.convert("L").filter(ImageFilter.FIND_EDGES).crop((2, 2, strip.width-2, strip.height-2))
         if sum(edge.histogram()[70:]) > 35:

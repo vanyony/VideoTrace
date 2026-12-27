@@ -52,7 +52,7 @@ def job_from(path, mode=None):
     path = path.resolve()
     job = load(path)
     allowed = {"brief", "duration", "subtitles", "source", "window", "transcript",
-               "inserts", "font", "mode", "budget", "credit"}
+               "inserts", "font", "mode", "budget", "credit", "composition"}
     check(isinstance(job, dict) and not set(job)-allowed, "Unknown job field")
     check(isinstance(job.get("brief"), str) and job["brief"].strip(), "Missing brief")
     duration = job["duration"]
@@ -77,6 +77,8 @@ def job_from(path, mode=None):
             lines = load(path.parent/lines)
         job["subtitles"] = timeline(lines, duration)
     if "source" in job:
+        job.setdefault("composition", "timeline")
+        check(job["composition"] in ("timeline", "direct"), "Unknown composition")
         start, end = job["window"]
         check(number(start) and number(end) and 0 <= start < end and
               (end-start)*FPS >= 1, "Expected source window [start,end] in seconds")
@@ -86,7 +88,7 @@ def job_from(path, mode=None):
               "Invalid [clip count, minimum total seconds, maximum total seconds]")
         job["inserts"] = [amount, low, high]
     else:
-        check(not {"window", "inserts", "transcript"}.intersection(job), "Source required")
+        check(not {"window", "inserts", "transcript", "composition"}.intersection(job), "Source required")
     return job
 
 

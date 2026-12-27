@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .engine import execute
+from .engine import execute, fork
 from .job import FPS, check, initialize, load, reopen
 from .media import Material, prepare
 from .render import render
@@ -26,11 +26,18 @@ def main():
         if action == "preview":
             cmd.add_argument("version", type=int)
             cmd.add_argument("times", type=float, nargs="+")
+    cmd = commands.add_parser("fork", help="Re-evaluate exactly the same draft in a new mode")
+    cmd.add_argument("origin", type=Path)
+    cmd.add_argument("version", type=int)
+    cmd.add_argument("run", type=Path)
+    cmd.add_argument("--mode", choices=("self","review","evidence"), required=True)
     args = parser.parse_args()
     run = args.run.resolve()
     if args.action in ("run", "prepare"):
         initialize(args.job, run, args.mode)
-    if args.action in ("run", "resume"):
+    if args.action == "fork":
+        fork(args.origin.resolve(), args.version, run, args.mode)
+    if args.action in ("run", "resume", "fork"):
         state = execute(run)
         print(json.dumps({k: state[k] for k in ("status","selected","usage")}))
         print(run/"index.html")

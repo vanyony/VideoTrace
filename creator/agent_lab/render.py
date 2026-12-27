@@ -12,6 +12,7 @@ import numpy as np
 
 from .job import FPS, SIZE, MARGIN, check, load, save
 from .measure import WIDTH, HEIGHT, scan_frames, source_spans, runs
+from .timeline import from_code
 
 WORKER = Path(__file__).with_name("sandbox")/"worker.py"
 
@@ -80,8 +81,14 @@ def invoke(payload, timeout, tmp_mb):
 def render(material, folder, code, lines, samples=()):
     job, info = material.job, material.info
     count = round(job["duration"]*FPS)
+    try:
+        cuts = from_code(code, job, info)
+    except (SyntaxError, ValueError, TypeError, RecursionError) as exc:
+        raise RenderError(f"Invalid CUTS / scene: {exc}") from exc
+    if cuts:
+        save(folder/"cuts.json", cuts)
     check(len(samples) <= 12 and all(0 <= i < count for i in samples), "Invalid preview range")
-    request = dict(proxy=info, fps=FPS, count=count, size=SIZE, margin=MARGIN, code=code, lines=lines,
+    request = dict(proxy=info, fps=FPS, count=count, size=SIZE, margin=MARGIN, code=code, lines=lines, cuts=cuts,
                    samples=list(samples), font=base64.b64encode(Path(job["font"]).read_bytes()).decode())
     proxy = material.run/"proxy.mp4"
     if info:
