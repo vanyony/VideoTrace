@@ -9,6 +9,27 @@ from .test_creator import operation, settings
 
 
 class FrameInspectorTests(unittest.TestCase):
+    def test_clip_collects_bound_frames_in_one_vision_call(self):
+        timestamps = []
+        def fetch(op, action, args):
+            self.assertEqual((action, args["evidenceId"]), ("frame", "e_0_10000"))
+            timestamps.append(args["timestampMs"])
+            return dict(timestampMs=timestamps[-1], sha256="a"*64, imageDataUrl="data:image/jpeg;base64,YWJj")
+        def vision(messages, timeout):
+            parts = messages[1]["content"]
+            self.assertEqual([p["text"] for p in parts[:-1:2]], ["1000 ms","3000 ms","5000 ms"])
+            return {"choices":[{"finish_reason":"stop","message":{"content":json.dumps(
+                dict(visibleText="", observations="镜头推进", inferences=""))}}]}
+        inspector = FrameInspector(settings("."), SimpleNamespace(evidence=fetch), vision)
+        args = dict(evidenceId="e_0_10000", startMs=0, endMs=6000, samples=3, question="有什么变化")
+        result = inspector.inspect(operation(), args, 15)
+        self.assertEqual(result["timestampsMs"], [1000,3000,5000])
+        self.assertNotIn("base64",json.dumps(result))
+        for invalid in [dict(startMs=-1),dict(endMs=31000),dict(samples=True),dict(samples=13)]:
+            with self.assertRaises(ValueError):
+                inspector.inspect(operation(), args|invalid, 15)
+        self.assertEqual(len(timestamps), 3)
+
     def test_separates_observations_and_does_not_return_image_bytes(self):
         class Java:
             def evidence(self, op, action, args):
