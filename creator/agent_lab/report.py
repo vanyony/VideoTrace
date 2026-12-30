@@ -5,8 +5,27 @@ import shutil
 from .job import check, load, sha
 
 
+def cut_details(span, mapping):
+    start = span["sourceFirst"]
+    count = span["last"] - span["first"] + 1
+    label = "原片"
+    a,b = span["start"],span["end"]
+    if mapping:
+        label = "精选卷"
+        for clip in mapping:
+            offset = start-clip["reelFrame"]
+            if 0 <= offset and offset+count <= clip["frames"] and span["speed"]==1:
+                label = "原片"
+                a = clip["startMs"]/1000 + offset/24
+                b = a + count/24
+                break
+    return (f'<p><button data-t="{span["first"]/24}">成片 {span["first"]/24:.2f}s</button> '
+            f'{label} {a:.2f}–{b:.2f}s · {span["speed"]}× · {span["unique"]} 个不同源帧</p>')
+
+
 def publish(run, state):
     job = load(run/"job.json")
+    mapping = load(run/"mapping.json") if (run/"mapping.json").exists() else []
     cards = []
     for entry in state["versions"]:
         name = entry["id"]
@@ -24,8 +43,7 @@ def publish(run, state):
         info = load(folder/"measurements.json")
         links = "　".join(f'<a href="{name}/{esc(pic)}">{esc(pic)}</a>' for pic in entry["evidence"])
         checks = "　".join(f"{esc(k)} {'✓' if ok else '×'}" for k, ok in entry["checks"].items())
-        cuts = "".join(f'<p>原片 {s["start"]:.2f}–{s["end"]:.2f}s · {s["speed"]}× · '
-                       f'{s["unique"]} 个不同源帧</p>' for s in info.get("source", []))
+        cuts = "".join(cut_details(s,mapping) for s in info.get("source", []))
         issues = "".join(f'<details><summary><button data-t="{i["time"][0]}">{i["time"][0]}s</button> '
                          f'{esc(i["severity"])} · {esc(i["observation"])}</summary><p>修改　'
                          f'{esc(i["edit"])}</p><p>复验　{esc(i["verify"])}</p></details>'

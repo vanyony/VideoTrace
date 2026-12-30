@@ -140,7 +140,8 @@ def review(client, job, folder, data, metrics, pictures, code):
                    "放大图红线以下只能放字幕。逐图检查穿入的图形、坐标轴、来源标记，给出修改建议。"
                    "正常转场、固定字幕间隔不得作为问题。每组同帧对照左原片右成片。"
                    "先逐字辨认右侧实拍框内真正可见的信息和动作，再对照左侧，禁止拿标题代替实拍。"
-                   "明确报告不匹配、错误裁切或变形。\n"+encode(metrics))
+                   "明确报告不匹配、错误裁切或变形。compositing 中 fullSource=true 表示本次合成使用完整原帧等比缩放，"
+                   "对照图中展示尺寸不同不能推断为裁切。核对具体可见内容。\n"+encode(metrics))
     return client.structured(folder.name+"-review", prompt, pictures,
                              lambda obj: validate_review(obj, job["duration"]))
 

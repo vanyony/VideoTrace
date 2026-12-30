@@ -145,6 +145,17 @@ def analyze(material, folder, trace):
                       normal_speed=bool(spans) and all(trace[k]-trace[k-1] == 1
                                                        for k in trace if k-1 in trace))
         report.update(source=spans, seconds=len(trace)/FPS)
+        if (folder/"cuts.json").exists():
+            cuts = load(folder/"cuts.json")
+            report["compositing"] = [{"outputFrames":[c["first"],c["stop"]],
+                                      "fullSource":c["crop"] is None,
+                                      "outputBox":c["place"]} for c in cuts]
+            if (material.run/"mapping.json").exists():
+                mapping = load(material.run/"mapping.json")
+                checks["selected_ranges"] = (len(cuts)==len(mapping) and all(
+                    c["first"]==round(m["outputSec"]*FPS) and c["index"]==m["reelFrame"]
+                    and c["stop"]-c["first"]==m["frames"] and c["crop"] is None
+                    for c,m in zip(cuts,mapping)))
     report["checks"] = checks
     save(folder/"measurements.json", report)
     return report

@@ -344,7 +344,7 @@ public class VideoContextService {
         return result;
     }
 
-    private List<VideoContext.VideoSegment> merge(List<TranscriptSegment> transcripts, List<FramePart> frames) {
+    static List<VideoContext.VideoSegment> merge(List<TranscriptSegment> transcripts, List<FramePart> frames) {
         Map<Long, SegmentBuilder> windows = new TreeMap<>();
         for (TranscriptSegment transcript : transcripts) {
             long windowStart = windowStart(transcript.startMs());
@@ -361,7 +361,7 @@ public class VideoContextService {
         return windows.values().stream().map(SegmentBuilder::build).toList();
     }
 
-    private long windowStart(long timestampMs) {
+    private static long windowStart(long timestampMs) {
         return timestampMs / SEGMENT_MS * SEGMENT_MS;
     }
 
