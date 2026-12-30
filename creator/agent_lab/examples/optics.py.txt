@@ -1,0 +1,215 @@
+"""Editorial comparison scene. Render only inside Agent Lab against the 9s reel."""
+from functools import lru_cache
+from math import cos, sin, pi, exp
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+CUTS = [[5,8,0,[80,0,1200,630],None],[17,20,3,[80,0,1200,630],None],[29,32,6,[80,0,1200,630],None]]
+ink = '#f3f6ff'
+muted = '#abbcd4'
+sea = '#7af6e4'
+violet = '#c9abff'
+colors = ['#2a2e38','#eaeef4','#fe98bd','#64bcb9','#8692ff']
+
+
+def ease(x):
+    x = min(1,max(0,x))
+    return x*x*(3-2*x)
+
+
+@lru_cache(None)
+def font(n):
+    return ImageFont.truetype('/tmp/font.ttc',n)
+
+
+def txt(d,xy,s,size,c=ink,bold=0,anchor='lm'):
+    d.text(xy,s,font=font(size),fill=c,anchor=anchor,stroke_width=bold,stroke_fill=c)
+
+
+@lru_cache(None)
+def backdrop(k):
+    y,x = np.ogrid[:630,:1280]
+    glow = np.exp(-((x-925)**2+(y-282)**2)/147000)
+    noise = np.random.default_rng(12).normal(0,1.45,glow.shape)
+    v = [(35,49,100),(18,64,79),(51,34,89)][k]
+    return Image.fromarray(np.clip(np.stack([n+glow*a+noise for n,a in zip((8,12,24),v)],axis=2),0,255).astype('uint8'))
+
+
+def dot(d,x,y,r,c):
+    d.ellipse((x-r,y-r,x+r,y+r),fill=c)
+
+
+@lru_cache(None)
+def lens():
+    y,x=np.ogrid[-140:141,-140:141]
+    r=np.hypot(x,y)
+    a=np.arctan2(y,x)
+    delta=(x+34)**2+(y+47)**2
+    v=0.5+0.32*np.sin(a*2+.4)+0.15*np.sin(7*a)
+    rgb=np.zeros((281,281,4))
+    for i in range(3):
+        glass=(5+8*i)+(0.5+0.5*np.cos(a*3+r/44))*np.exp(-((r-75)/20)**2)*(16+22*i)
+        metal=40+v*171+9*i+16*np.cos(r*1.5)
+        t=np.where(r>123,metal,glass)
+        for radius,w,level in [(137,1,105),(121,2,72),(110,1,54),(94,2,55),(68,1,73),(49,3,44),(31,1,32)]:
+            t+=level*v*np.exp(-((r-radius)/w)**2)
+        t+=150*np.exp(-delta/125)+34*np.exp(-delta/1300)+105*np.exp(-((x-22)**2+(y-27)**2)/45)
+        rgb[:,:,i]=t
+    rgb[:,:,3]=np.clip((140-r)*255,0,255)
+    return Image.fromarray(np.uint8(np.clip(rgb,0,255)))
+
+
+def paste(image,obj,x,y):
+    image.paste(obj,(round(x-obj.width/2),round(y-obj.height/2)),obj)
+
+
+@lru_cache(None)
+def device(i):
+    p=Image.new('RGBA',(234,450))
+    d=ImageDraw.Draw(p)
+    d.rounded_rectangle((1,1,232,449),43,colors[i],'#a3aecf',2)
+    d.rounded_rectangle((6,6,227,444),39,outline='#687790',width=2)
+    d.rounded_rectangle((17,18,103,182),43,'#101729','#c5d1ed',2)
+    for y in (60,140):
+        paste(p,lens().resize((78,78),Image.Resampling.LANCZOS),60,y)
+    dot(d,125,100,11,'#fff6e3')
+    dot(d,125,122,3,'#4a4756')
+    glint=Image.new('RGBA',p.size)
+    ImageDraw.Draw(glint).polygon([(0,250),(234,66),(234,130),(0,340)],(255,255,255,30))
+    return Image.alpha_composite(p,glint.filter(ImageFilter.GaussianBlur(17)))
+
+
+def head(d,i,k,accent):
+    txt(d,(78,59),'0'+str(i)+'   /   03',20,accent,1)
+    d.line((184,59,234,59),accent,2)
+    txt(d,(253,58),k,19,muted)
+    txt(d,(1200,59),'iPhone 16',22,ink,0,'rm')
+
+
+def frame_marks(d,x,y,w,h,color):
+    for a in (-1,1):
+        for b in (-1,1):
+            u,v=x+a*w/2,y+b*h/2
+            d.line([(u-24*a,v),(u,v),(u,v-24*b)],color,4)
+
+
+@lru_cache(None)
+def landscape():
+    # The same illustration fills the sensor and its center quarter.
+    y,x=np.ogrid[:960,:1280]
+    t=np.clip(y/580,0,1)
+    light=np.exp(-((x-675)**2+(y-425)**2)/95000)
+    rgb=np.stack([a+(b-a)*t+f*light for a,b,f in [(40,246,50),(62,139,52),(156,127,22)]],axis=2)
+    im=Image.fromarray(np.uint8(np.clip(rgb,0,255)))
+    d=ImageDraw.Draw(im)
+    dot(d,684,410,106,'#fff2b3')
+    for i,c in enumerate(['#ae6888','#714b85','#433868','#272750','#111936']):
+        points=[(x,490+75*i+sin(x/136+i*2.3)*79+sin(x/37+i)*22+sin(x/9)*4) for x in range(0,1284,3)]
+        d.polygon([(0,960)]+points+[(1280,960)],c)
+    for x,y in [(536,317),(490,288),(566,278)]:
+        d.line([(x-16,y-6),(x,y),(x+13,y-12)],'#392946',4)
+    return im
+
+
+def petals(t):
+    canvas=Image.new('RGB',(670,520),'#13122c')
+    d=ImageDraw.Draw(canvas)
+    for i in range(55):
+        dot(d,335+314*sin(i*23+t*.05),262+245*cos(i*16+t*.05),5+i%21,'#332356' if i%2 else '#272747')
+    canvas=canvas.filter(ImageFilter.GaussianBlur(13))
+    d=ImageDraw.Draw(canvas)
+    for j in range(3):
+        for i in range(17):
+            a=(i+.5*j)*2*pi/17+t*.028
+            length=(226-44*j)*(1+.08*sin(i*17))
+            def point(x,y):
+                return (335+x*cos(a)-y*sin(a),260+x*sin(a)+y*cos(a))
+            def petal(k):
+                return point(length*sin(k)**2,20*sin(2*k)*(1+.7*sin(k)**2))
+            d.polygon([petal(k*pi/40) for k in range(40)],['#8046b2','#b260c6','#e699df'][j])
+            for m in range(-3,4):
+                d.line([point(length*f/40,m*2.9*sin(pi*f/40)) for f in range(4,39)],
+                       ['#b573e2','#dc8df4','#fad0f6'][j],1)
+    dot(d,335,260,60,'#8f3856')
+    for i in range(160):
+        r=4.3*i**.5
+        dot(d,335+r*cos(2.4*i),260+r*sin(2.4*i),3.5,('#ffa945','#ffe396','#ffda50')[i%3])
+    return canvas
+
+
+def frame(t):
+    im=Image.new('RGB',(1280,720),'#080c18')
+    if any(a<=t<b for a,b,*_ in CUTS):
+        return im
+    im.paste(backdrop(0 if t<5 else 1 if t<17 else 2))
+    d=ImageDraw.Draw(im)
+    if t<5:
+        head(d,1,'COLOR',violet)
+        q=ease(t/.9)
+        txt(d,(76,224+28*(1-q)),'iPhone 16',84,ink,2)
+        txt(d,(80,326),'五色之下',57,violet,1)
+        txt(d,(80,409),'两颗镜头各拍什么？',32)
+        for i,c in enumerate(colors):
+            dot(d,97+58*i,508,16*ease((t-.4-.14*i)/.55),c)
+            y=352+490*(1-ease((t-.17*i)/.95))+6*sin(2*t+i)
+            x=671+i*(61+11*ease((t-1)/2))
+            obj=device(i).rotate((2-i)*4+2*sin(t*.8),Image.Resampling.BICUBIC,expand=True)
+            paste(im,obj,x,y)
+    elif t<17:
+        head(d,2,'MAIN CAMERA',sea)
+        z=ease((t-13.2)/2.3)
+        txt(d,(77,191),'融合式主摄',44,ink,1)
+        txt(d,(74,301),'4800' if t<12 else '1200',95,sea,2)
+        txt(d,(329,321),'万像素',35)
+        txt(d,(80,406),'完整画面' if t<12 else '取传感器中央区域',28,muted)
+        txt(d,(80,518),('1×' if z==0 else '2×' if z==1 else f'{1+z:.1f}×'),51,ink,1)
+        d.line((185,520,395,520),'#445771',3)
+        dot(d,185+210*z,520,9,sea)
+        x,y=855,338
+        w,h=616,462
+        pic=landscape().resize((round(w*(1+z)),round(h*(1+z))),Image.Resampling.LANCZOS)
+        l,b=(pic.width-w)//2,(pic.height-h)//2
+        view=pic.crop((l,b,l+w,b+h))
+        a=ease((t-10.2)/1.8)
+        k=1-.5*a+.5*z
+        if 0<a and z<1:
+            mask=Image.new('L',view.size,round(184*a))
+            ImageDraw.Draw(mask).rectangle((w*(1-k)/2,h*(1-k)/2,w*(1+k)/2,h*(1+k)/2),0)
+            view.paste('#040816',(0,0,w,h),mask)
+        im.paste(view,(x-w//2,y-h//2))
+        if 0<a and z<1:
+            frame_marks(d,x,y,w*k,h*k,ink)
+        frame_marks(d,x,y,w+10,h+10,sea)
+        txt(d,(1158,595),'取景范围示意',18,muted,0,'rm')
+    elif t<29:
+        head(d,3,'MACRO',violet)
+        txt(d,(78,212),'超广角',68,ink,2)
+        txt(d,(78,315),'拍微距',68,violet,2)
+        txt(d,(80,435),'靠近花蕊  /  示意图',27,muted)
+        q=ease((t-21)/5.8)
+        for i in range(26):
+            x=82+i*12
+            d.line((x,525,x,525-(30 if i%5==0 else 16)),violet if i/25<=q else '#4d4a66',3)
+        p=petals(t)
+        s=1+q*1.48
+        p=p.resize((round(670*s),round(520*s)),Image.Resampling.BICUBIC)
+        x,y=round(p.width/2+q*93),p.height//2
+        p=p.crop((x-335,y-260,x+335,y+260))
+        if t<21.5:
+            p=p.filter(ImageFilter.GaussianBlur(10*(1-ease((t-20)/1.5))))
+        mask=Image.new('L',p.size)
+        ImageDraw.Draw(mask).rounded_rectangle((0,0,669,519),42,255)
+        im.paste(p,(520,95),mask)
+        frame_marks(d,855,355,224-55*q,186-48*q,'#ffffff')
+    else:
+        u=ease((t-32)/1)
+        txt(d,(640,142),'iPhone 16',37,muted,0,'mm')
+        for i in range(2):
+            paste(im,lens().resize((184,184),Image.Resampling.LANCZOS),640+(2*i-1)*(120+139*u),315)
+        txt(d,(380,470),'主摄  ·  2× 取景',28,sea,1,'mm')
+        txt(d,(900,470),'超广角  ·  微距',28,violet,1,'mm')
+        if u>.8:
+            for i,c in enumerate(colors):
+                dot(d,564+i*38,315,9*ease((t-32.75-.09*i)/.4),c)
+    d.rectangle((0,630,1279,719),'#080c18')
+    return im

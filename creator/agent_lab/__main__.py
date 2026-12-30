@@ -6,7 +6,7 @@ from pathlib import Path
 from .engine import execute, fork
 from .job import FPS, check, initialize, load, reopen
 from .media import Material, prepare
-from .render import render
+from .render import analyze, render
 from .report import publish
 
 
@@ -26,6 +26,10 @@ def main():
         if action == "preview":
             cmd.add_argument("version", type=int)
             cmd.add_argument("times", type=float, nargs="+")
+    cmd = commands.add_parser("render-scene", help="Render a saved scene with fixed subtitles in offline Docker")
+    cmd.add_argument("job", type=Path)
+    cmd.add_argument("scene", type=Path)
+    cmd.add_argument("run", type=Path)
     cmd = commands.add_parser("fork", help="Re-evaluate exactly the same draft in a new mode")
     cmd.add_argument("origin", type=Path)
     cmd.add_argument("version", type=int)
@@ -33,6 +37,18 @@ def main():
     cmd.add_argument("--mode", choices=("self","review","evidence"), required=True)
     args = parser.parse_args()
     run = args.run.resolve()
+    if args.action == "render-scene":
+        code = args.scene.read_text("utf-8-sig")
+        job = initialize(args.job, run)
+        check("subtitles" in job, "Supply fixed subtitles to render a saved scene")
+        material = Material(job,run,prepare(job,run))
+        (run/"scene.py.txt").write_text(code,"utf8",newline="\n")
+        trace = render(material,run,code,job["subtitles"])
+        checks = analyze(material,run,trace)["checks"]
+        print(run/"movie.mp4",checks)
+        if not all(checks.values()):
+            raise SystemExit(2)
+        return
     if args.action in ("run", "prepare"):
         initialize(args.job, run, args.mode)
     if args.action == "fork":
